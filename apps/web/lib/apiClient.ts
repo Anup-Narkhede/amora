@@ -34,7 +34,8 @@ async function send<T>(method: Method, path: string, body?: unknown): Promise<T>
   const data = await response.json().catch(() => null);
   if (!response.ok) {
     if (response.status === 401) window.dispatchEvent(new Event(SIGNED_OUT));
-    throw new AppError(data?.error ?? 'Something went wrong on the server. Please try again.', response.status);
+    const { error, ...more } = data ?? {};
+    throw new AppError(error ?? 'Something went wrong on the server. Please try again.', response.status, more);
   }
   return data as T;
 }

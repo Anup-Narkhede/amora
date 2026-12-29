@@ -26,6 +26,7 @@ export async function createDemoHospital(prisma: PrismaClient, id: string, name 
     await db.patient.createMany({ data: rows('pat', demo.DEMO_PATIENTS) });
     await db.room.createMany({ data: rows('rm', demo.DEMO_ROOMS) });
     await db.treatment.createMany({ data: rows('treat', demo.DEMO_TREATMENTS) });
+    await db.therapyRoom.createMany({ data: rows('thr', demo.DEMO_THERAPY_ROOMS) });
     await db.inventoryItem.createMany({
       data: rows('med', demo.DEMO_INVENTORY).map((item) => ({ ...item, expiryDate: toDbDate(item.expiryDate) })),
     });

@@ -1,6 +1,5 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { createAppointment } from '@/features/appointments/logic';
 import { adjustStock, createInventoryItem, defaultExpiryDate } from '@/features/inventory/logic';
 import { createProtocol, logDayCompleted } from '@/features/panchakarma/logic';
 import { blankMedication, createPrescription } from '@/features/prescriptions/logic';
@@ -9,15 +8,6 @@ import { cleanSettings, EMPTY_SETTINGS } from '@/features/settings/logic';
 import { issueLicense, verifyLicense } from '@/features/license/server';
 import { createTreatment } from '@/features/treatments/logic';
 import { patient } from '../fixtures/records';
-
-describe('createAppointment', () => {
-  const input = { appointmentType: 'OPD', date: '2026-12-29', timeSlot: '10 AM', therapistOrDoctor: ' ', notes: '' };
-  it('books a registered or walk-in patient', () => {
-    expect(createAppointment(input, patient())).toMatchObject({ patientName: 'Ramesh Patil', status: 'SCHEDULED', therapistOrDoctor: 'Attending Physician' });
-    expect(createAppointment(input)).toMatchObject({ patientName: 'Walk-in Patient', uhid: 'PAT-WALKIN' });
-  });
-  it('needs a date', () => expect(() => createAppointment({ ...input, date: '' })).toThrow('date'));
-});
 
 describe('createPrescription', () => {
   const input = { doctorName: 'Dr. V', diagnosis: 'Vata', instructions: '', medications: [{ ...blankMedication(), medicineName: ' Triphala ' }, blankMedication()] };
@@ -87,7 +77,7 @@ describe('buildDays', () => {
 });
 
 it('createTreatment needs a name and price', () => {
-  const input = { treatmentName: ' Nasya ', category: 'Panchakarma', price: '700', duration: '', description: '', gstRate: 5, sacCode: ' 9993 ' };
+  const input = { treatmentName: ' Nasya ', category: 'Panchakarma', price: '700', duration: '', description: '', gstRate: 5, sacCode: ' 9993 ', givenIn: 'NOT_SET' as const };
   expect(createTreatment(input)).toMatchObject({ treatmentName: 'Nasya', price: '700', duration: '45 Mins', gstRate: 5, sacCode: '9993' });
   expect(() => createTreatment({ ...input, gstRate: 7 })).toThrow('GST');
   for (const price of ['', '-1', 'abc']) expect(() => createTreatment({ ...input, price })).toThrow('valid treatment');

@@ -80,6 +80,21 @@ Postman, is at `/api/openapi`. Once online, only doctors and administrators can 
 It's generated from the rules the API checks. After adding a route, describe it in
 `lib/server/openapi/endpoints.ts` and its reply in `replies.ts`, or the API tests fail.
 
+## How appointments work
+
+- **Any time:** a start time and minutes. The minutes come from the treatment and can be changed. A booking
+  must end before midnight.
+- **Where:** a therapy room, the patient's own room (only while admitted), or no room. Therapy rooms are under
+  **Rooms** and are separate from the rooms patients stay in, so they never affect beds.
+- **Tags:** under **Treatments**, set where each one can be given. "Not set" allows any place.
+- **Overlaps:** booking the same therapy room, person or patient twice at once gives a warning, with "Book
+  anyway". A therapy room can take several patients at once if you say so. Therapy in patients' own rooms
+  never warns about the room. The server checks too, and records who accepted an overlap.
+- **Needs attention:** a booking to come is flagged in red when the patient has been discharged, the treatment's
+  tag changed, or an old time couldn't be read.
+
+The rule is `findClashes` in `features/appointments/logic.ts`, used by both the form and the server.
+
 ## How insurance claims work
 
 A claim is open until its money is recorded with a bank reference (UTR), or it's closed or rejected

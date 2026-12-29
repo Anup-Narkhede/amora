@@ -7,6 +7,6 @@ export const dynamic = 'force-dynamic';
 export const GET = readRoute(({ db, hospitalId }) => listAppointments(db, hospitalId));
 export const POST = writeRoute(
   appointmentInput,
-  ({ db, hospitalId }, input) => addAppointment(db, hospitalId, input),
+  ({ db, hospitalId, user }, input) => addAppointment(db, hospitalId, input, user.staffName),
   (user) => can(user, 'opd', 'edit')
 );

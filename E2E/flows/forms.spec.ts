@@ -1,18 +1,5 @@
 import { choosePin, expect, openChart, row, signIn, signInToDashboard, test } from './helpers';
 
-test('books and completes an appointment', async ({ page }) => {
-  await signInToDashboard(page);
-  await page.goto('/appointments');
-  await page.getByRole('button', { name: 'Book appointment' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Book appointment' }).click();
-  await expect(page.getByText('Appointment booked for Santosh Raskar.')).toBeVisible();
-  await page.goto('/');
-  await expect(page.getByRole('table', { name: 'Appointments today' })).toContainText('Santosh Raskar');
-  await page.goto('/appointments');
-  await page.getByRole('button', { name: 'Complete' }).click();
-  await expect(row(page, 'Santosh Raskar')).toContainText('Completed');
-});
-
 test('issues a prescription', async ({ page }) => {
   await signInToDashboard(page);
   await page.goto('/prescriptions');

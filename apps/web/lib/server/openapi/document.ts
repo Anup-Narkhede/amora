@@ -53,7 +53,8 @@ function describe(endpoint: Endpoint, shared: Json): Json {
 
 /** The whole API in the OpenAPI format, which Swagger and other tools read. */
 export function openApiDocument(): Json {
-  const schemas: Json = { Error: toSchema(z.object(errorReply.shape), 'output', {}) };
+  const schemas: Json = {};
+  schemas.Error = toSchema(z.object(errorReply.shape), 'output', schemas);
   const paths: Record<string, Json> = {};
   for (const endpoint of endpoints) {
     (paths[endpoint.path] ??= {})[endpoint.method.toLowerCase()] = describe(endpoint, schemas);

@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { DataTable } from '@/components/app/data-table';
 import { Page, PageHeader, PageLoading, Section, StatCard } from '@/components/app/page';
 import { Button } from '@/components/ui/button';
+import { byTime, formatTimes } from '@/features/appointments/logic';
 import { appointmentStore } from '@/features/appointments/store';
 import { ClaimTable } from '@/features/claims/components/claim-table';
 import { isFollowUpDue, sortByUrgency } from '@/features/claims/logic';
@@ -37,7 +38,7 @@ export default function DashboardPage() {
   const today = todayLocal();
   const todaysAppointments = appointments.data
     .filter((appointment) => appointment.date === today && appointment.status !== 'CANCELLED')
-    .sort((a, b) => a.timeSlot.localeCompare(b.timeSlot));
+    .sort(byTime);
   const beds = rooms.data.reduce((sum, room) => sum + room.bedCapacity, 0);
   const followUps = sortByUrgency(claims.data.filter((claim) => isFollowUpDue(claim, today)));
   const unpaid = patients.data.filter((patient) => isPendingSettlement(patient.careStatus));
@@ -88,8 +89,17 @@ export default function DashboardPage() {
           empty="No appointments today."
           columns={[
             { header: 'Patient', primary: true, cell: (appointment) => appointment.patientName },
-            { header: 'Time', cell: (appointment) => <span className="whitespace-nowrap tabular-nums">{appointment.timeSlot}</span> },
-            { header: 'For', cell: (appointment) => appointment.appointmentType },
+            { header: 'Time', cell: (appointment) => <span className="whitespace-nowrap tabular-nums">{formatTimes(appointment)}</span> },
+            {
+              header: 'For',
+              cell: (appointment) => (
+                <div className="max-md:text-right">
+                  {appointment.appointmentType}
+                  {appointment.problems.map((problem) => <div key={problem} className="text-xs font-medium text-destructive">{problem}</div>)}
+                </div>
+              ),
+            },
+            { header: 'Where', cell: (appointment) => (appointment.place === 'NONE' ? 'No room' : appointment.placeName || "Patient's room") },
             { header: 'With', cell: (appointment) => appointment.therapistOrDoctor },
           ]}
         />

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { BillableCare, IncomeEntry, Invoice } from '@/features/billing/types';
 import type { Claim, ClaimDetails, Insurer } from '@/features/claims/types';
-import type { Appointment } from '@/features/appointments/logic';
+import type { Appointment, Clash } from '@/features/appointments/logic';
 import type { HospitalProfile } from '@/features/hospitals/types';
 import type { InventoryItem } from '@/features/inventory/logic';
 import type { CareRecord, Diet, MealOrder, SoapNote, Therapy, Vitals } from '@/features/ipd/types';
@@ -15,7 +15,8 @@ import type { License } from '@/features/license/logic';
 import type { Session } from '@/features/session/types';
 import type { Facility } from '@/features/settings/logic';
 import type { Staff, StaffLogin } from '@/features/staff/types';
-import type { Treatment } from '@/features/treatments/logic';
+import type { TherapyRoom } from '@/features/therapy-rooms/logic';
+import { GIVEN_IN, type Treatment } from '@/features/treatments/logic';
 
 /** Names for schemas, so the documentation can refer to them instead of repeating them. */
 export const names = z.registry<{ id: string; description?: string }>();
@@ -41,7 +42,14 @@ const money = z.number().describe('Rupees');
 const date = z.iso.date().describe('YYYY-MM-DD');
 const displayDate = text.describe('For showing, such as "Dec 29, 2026"');
 
-export const errorReply = z.strictObject({ error: text.describe('What went wrong, worded for the user') });
+const clash = reply<Clash>()('Clash', 'A booking that needs the same room, person or patient at the same time', {
+  kind: z.enum(['ROOM', 'STAFF', 'PATIENT']), appointmentId: text, what: text.describe('The room or person booked twice'),
+  patientName: text, startTime: text, endTime: text,
+});
+export const errorReply = z.strictObject({
+  error: text.describe('What went wrong, worded for the user'),
+  clashes: z.array(clash).optional().describe('With status 409, when a booking overlaps others'),
+});
 names.add(errorReply, { id: 'Error' });
 
 const permissions = z.record(text, z.strictObject({ view: z.boolean(), edit: z.boolean() })).describe('What the person may view and change, by area');
@@ -123,14 +131,22 @@ export const admission = z.strictObject({ patient, room });
 export const treatment = reply<Treatment>()('Treatment', 'A service on the price list', {
   id: text, treatmentName: text, category: text, price: text.describe('Rupees, as text'), duration: text, description: text.optional(),
   gstRate: z.number().describe('GST percentage'), sacCode: text,
+  givenIn: z.enum(GIVEN_IN).describe('Where it can be given'),
+});
+export const therapyRoom = reply<TherapyRoom>()('TherapyRoom', 'A room for giving therapy, separate from the rooms patients stay in', {
+  id: text, name: text, capacity: z.number().describe('Patients who can be treated at once'),
 });
 export const inventoryItem = reply<InventoryItem>()('InventoryItem', 'A medicine in stock', {
   id: text, name: text, category: text, stockQuantity: z.number(), unit: text, unitPrice: money, reorderLevel: z.number(),
   batchNumber: text, expiryDate: date,
 });
 export const appointment = reply<Appointment>()('Appointment', 'A booking', {
-  id: text, patientId: text.optional().describe('Missing for a walk-in'), patientName: text, uhid: text, appointmentType: text, date,
-  timeSlot: text, therapistOrDoctor: text, status: z.enum(['SCHEDULED', 'COMPLETED', 'CANCELLED']), notes: text.optional(),
+  id: text, patientId: text.optional().describe('Missing for a walk-in'), patientName: text, uhid: text, appointmentType: text, treatmentId: text.optional(), date,
+  startTime: text.describe('24-hour, like 09:30. Empty when an old time could not be read'), endTime: text,
+  timeSlot: text.describe('What an old booking had as its time'), staffId: text.optional(), therapistOrDoctor: text,
+  place: z.enum(['NONE', 'THERAPY_ROOM', 'PATIENT_ROOM']), therapyRoomId: text.optional(), placeName: text,
+  overlapAcceptedBy: text.describe('Who booked it although it overlaps'), status: z.enum(['SCHEDULED', 'COMPLETED', 'CANCELLED']), notes: text,
+  problems: z.array(text).describe('What needs fixing before it can go ahead'),
 });
 export const prescription = reply<Prescription>()('Prescription', 'Medicines issued to a patient', {
   id: text, patientId: text, patientName: text,

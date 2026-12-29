@@ -1,3 +1,5 @@
+import { todayLocal } from '@/lib/dates';
+import { prisma, toDbDate } from '@/lib/server/db';
 import { admit, expect, openIpd, orderMeal, registerPatient, row, signInToDashboard, test } from './helpers';
 
 const PAGES: [path: string, heading: string][] = [
@@ -29,9 +31,15 @@ const SCREENS = [
 ];
 
 for (const { name, ...viewport } of SCREENS) {
-  test(`every page works and fits on a ${name}`, async ({ page }) => {
+  test(`every page works and fits on a ${name}`, async ({ page, hospitalId }) => {
     test.setTimeout(120_000);
     await page.setViewportSize(viewport);
+    await prisma.appointment.create({
+      data: {
+        id: `${hospitalId}-visit`, hospitalId, patientName: 'Lakshmi Venkataraman Subramanian', uhid: 'PAT-WALKIN', appointmentType: 'Abhyanga & Swedana', date: toDbDate(todayLocal()),
+        startTime: '10:00', endTime: '11:00', therapistOrDoctor: 'Dr. Vivek Tyagi', place: 'THERAPY_ROOM', placeName: 'Therapy Room 1',
+      },
+    });
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(`${page.url()}: ${error.message}`));
     page.on('console', (message) => {

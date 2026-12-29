@@ -167,7 +167,8 @@ describe('the activity log', () => {
       'VIEW Dr. Vivek Tyagi: Viewed the patient record Ekta Tyagi', // two requests, one view
       'SIGN_IN Dr. Vivek Tyagi: Signed in',
     ]);
-    expect(JSON.stringify(data)).not.toContain(GOOD_PIN);
+    // As a whole value: the digits alone can turn up inside an ID by chance.
+    expect(JSON.stringify(data)).not.toMatch(new RegExp(`"(${GOOD_PIN}|1234|9999)"`));
     expect((await client.get(`audit?patientId=${ekta}`)).data.entries).toHaveLength(1);
     expect((await client.get('audit?kind=DENIED')).data.entries).toHaveLength(1);
     expect((await client.get('audit?date=2020-01-01')).data.entries).toEqual([]);

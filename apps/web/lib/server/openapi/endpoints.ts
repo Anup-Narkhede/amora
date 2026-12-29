@@ -13,6 +13,7 @@ import { auditQuery } from '@/features/audit/server';
 import { licenseInput } from '@/features/license/server';
 import { pinChangeInput, signInInput } from '@/features/session/input';
 import * as staff from '@/features/staff/server';
+import * as therapyRooms from '@/features/therapy-rooms/server';
 import * as treatments from '@/features/treatments/server';
 import { isoDate } from '../fields';
 import * as replies from './replies';
@@ -97,8 +98,8 @@ export const endpoints: Endpoint[] = [
   inpatient('PATCH', '/meal-orders/{id}', "Change a meal's status", replies.diet, { body: ipd.mealStatusInput }),
 
   daily('GET', '/appointments', 'List appointments', z.array(replies.appointment)),
-  daily('POST', '/appointments', 'Book an appointment', replies.appointment, { body: appointments.appointmentInput, details: 'Leave patientId empty for a walk-in.' }),
-  daily('PATCH', '/appointments/{id}', 'Complete or cancel an appointment', replies.appointment, { body: appointments.appointmentChange }),
+  daily('POST', '/appointments', 'Book an appointment', replies.appointment, { body: appointments.appointmentInput, details: 'Leave patientId empty for a walk-in. Answers 409 with the clashes when it overlaps another booking; send those in acceptedClashes to book anyway.' }),
+  daily('PATCH', '/appointments/{id}', 'Change an appointment', replies.appointment, { body: appointments.appointmentChange, details: 'Send a status to complete, cancel or reopen it, or every field to edit it. Overlaps are answered as when booking.' }),
   daily('GET', '/panchakarma', 'List therapy courses', z.array(replies.protocol)),
   daily('POST', '/panchakarma', 'Assign a therapy course', replies.protocol, { body: panchakarma.protocolInput }),
   daily('PATCH', '/panchakarma/{id}', 'Record a completed day', replies.protocol, { body: panchakarma.protocolChange }),
@@ -108,8 +109,13 @@ export const endpoints: Endpoint[] = [
   stock('POST', '/rooms', 'Add a room', replies.room, { body: rooms.roomInput }),
   stock('PATCH', '/rooms/{id}', 'Hold or release a room', replies.room, { body: rooms.roomChange }),
   stock('DELETE', '/rooms/{id}', 'Delete a room', replies.none, { details: 'Not possible while a patient is in it.' }),
+  stock('GET', '/therapy-rooms', 'List therapy rooms', z.array(replies.therapyRoom)),
+  stock('POST', '/therapy-rooms', 'Add a therapy room', replies.therapyRoom, { body: therapyRooms.therapyRoomInput }),
+  stock('PATCH', '/therapy-rooms/{id}', 'Edit a therapy room', replies.therapyRoom, { body: therapyRooms.therapyRoomInput }),
+  stock('DELETE', '/therapy-rooms/{id}', 'Delete a therapy room', replies.none, { details: 'Not possible while it has upcoming appointments.' }),
   stock('GET', '/treatments', 'List treatments and prices', z.array(replies.treatment)),
   stock('POST', '/treatments', 'Add a treatment', replies.treatment, { body: treatments.treatmentInput }),
+  stock('PATCH', '/treatments/{id}', 'Set where a treatment can be given', replies.treatment, { body: treatments.treatmentChange }),
   stock('DELETE', '/treatments/{id}', 'Delete a treatment', replies.none),
   stock('GET', '/inventory', 'List medicines in stock', z.array(replies.inventoryItem)),
   stock('POST', '/inventory', 'Add a medicine', replies.inventoryItem, { body: inventory.inventoryInput }),

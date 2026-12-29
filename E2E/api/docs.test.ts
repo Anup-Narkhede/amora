@@ -58,8 +58,9 @@ describe('who can see it once online', () => {
 it('replies match their documentation for the routes no other test calls', async () => {
   const { client, patientId } = await demoHospital();
   const patient = await patientId('Ekta Tyagi');
-  const { data: booking } = await client.post('appointments', { patientId: patient, appointmentType: 'OPD', date: todayLocal(), timeSlot: '10', therapistOrDoctor: '', notes: '' });
-  await client.post('appointments', { patientId: '', appointmentType: 'OPD', date: todayLocal(), timeSlot: '10', therapistOrDoctor: '', notes: '' });
+  const visit = { patientId: '', treatmentId: '', appointmentType: 'OPD', date: todayLocal(), startTime: '10:00', endTime: '10:30', staffId: '', place: 'NONE', therapyRoomId: '', notes: '' };
+  const { data: booking } = await client.post('appointments', { ...visit, patientId: patient });
+  await client.post('appointments', visit);
   expect((await client.call('PATCH', `appointments/${booking.id}`, { status: 'COMPLETED' })).status).toBe(200);
   expect((await client.get('appointments')).data).toHaveLength(2);
   const medicine = { id: '1', medicineName: 'Triphala', dosageForm: 'Vati', dosage: '1', timing: '', durationDays: 5 };

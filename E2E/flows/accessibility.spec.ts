@@ -34,6 +34,17 @@ for (const theme of ['light', 'dark']) {
     await page.getByRole('button', { name: 'New invoice' }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
     found['new invoice form'] = await problems(page);
+    // Booked twice at the same time, so the warning shows.
+    await page.goto('/appointments');
+    for (const time of [1, 2]) {
+      await page.getByRole('button', { name: 'Book appointment' }).click();
+      await page.getByLabel('Start time').fill('10:00');
+      await page.getByLabel('Where').selectOption({ index: 1 });
+      if (time === 1) await page.getByRole('dialog').getByRole('button', { name: 'Book appointment' }).click();
+      if (time === 1) await expect(page.getByRole('dialog')).toHaveCount(0);
+    }
+    await expect(page.getByText('This overlaps another booking')).toBeVisible();
+    found['appointment form with a warning'] = await problems(page);
     expect(Object.fromEntries(Object.entries(found).filter(([, list]) => list.length > 0))).toEqual({});
   });
 }

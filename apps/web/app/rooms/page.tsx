@@ -14,6 +14,7 @@ import { roomStore } from '@/features/rooms/store';
 import type { Room } from '@/features/rooms/types';
 import { can } from '@/features/session/logic';
 import { useSession } from '@/features/session/useSession';
+import { TherapyRooms } from '@/features/therapy-rooms/components/therapy-rooms';
 import { useAction, useCollection, useForm } from '@/lib/hooks';
 import { formatRupees } from '@/lib/money';
 
@@ -84,6 +85,7 @@ export default function RoomsPage() {
           ]}
         />
       </Section>
+      <TherapyRooms hospitalId={session.hospitalId} canEdit={canEdit} />
       {adding && <AddRoomDialog onClose={() => setAdding(false)} />}
       {deleting && (
         <ConfirmDialog

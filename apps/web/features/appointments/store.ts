@@ -3,6 +3,6 @@ import type { Appointment, AppointmentInput } from './logic';
 
 export const appointmentStore = apiCollection<
   Appointment,
-  AppointmentInput & { patientId: string },
-  Pick<Appointment, 'status'>
+  AppointmentInput,
+  AppointmentInput | { status: Appointment['status']; acceptedClashes?: string[] }
 >('appointments');

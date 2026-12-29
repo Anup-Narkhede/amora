@@ -21,7 +21,7 @@ type RouteArgs = { params: Promise<Record<string, string> | undefined> };
 
 function toResponse(error: unknown): NextResponse {
   const reply = (message: string, status: number) => NextResponse.json({ error: message }, { status });
-  if (error instanceof AppError) return reply(error.message, error.status);
+  if (error instanceof AppError) return NextResponse.json({ error: error.message, ...error.data }, { status: error.status });
   if (error instanceof ZodError) {
     const [issue] = error.issues;
     return reply(`Invalid ${issue.path.join('.') || 'request'}: ${issue.message}`, 400);

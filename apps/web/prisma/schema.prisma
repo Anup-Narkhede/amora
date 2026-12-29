@@ -14,6 +14,28 @@ enum CareStatus {
   SETTLED
 }
 
+/// A room for giving therapy. Separate from Room, where patients stay, so it never affects beds.
+model TherapyRoom {
+  id         String   @id
+  hospitalId String
+  name       String
+  /// How many patients can be treated at once.
+  capacity   Int      @default(1)
+  createdAt  DateTime @default(now())
+
+  hospital     Hospital      @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  appointments Appointment[]
+
+  @@unique([hospitalId, name])
+}
+
+enum AppointmentPlace {
+  NONE
+  THERAPY_ROOM
+  /// The room where the patient is staying.
+  PATIENT_ROOM
+}
+
 enum AppointmentStatus {
   SCHEDULED
   COMPLETED
@@ -76,6 +98,7 @@ model Hospital {
   treatments    Treatment[]
   inventory     InventoryItem[]
   appointments  Appointment[]
+  therapyRooms  TherapyRoom[]
   prescriptions Prescription[]
   protocols     PanchakarmaProtocol[]
   invoices      Invoice[]
@@ -106,7 +129,8 @@ model Staff {
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
-  hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  hospital     Hospital      @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  appointments Appointment[]
 
   @@index([hospitalId, createdAt])
 }
@@ -273,6 +297,15 @@ model SoapNote {
   @@index([patientId, createdAt])
 }
 
+/// Where a treatment can be given.
+enum GivenIn {
+  NOT_SET
+  THERAPY_ROOM
+  PATIENT_ROOM
+  EITHER
+  NO_ROOM
+}
+
 model Treatment {
   id            String   @id
   hospitalId    String
@@ -285,9 +318,12 @@ model Treatment {
   gstRate       Decimal  @default(0) @db.Decimal(5, 2)
   /// Service code printed on GST invoices.
   sacCode       String   @default("")
+  /// Set by staff. Limits the places offered when booking.
+  givenIn       GivenIn  @default(NOT_SET)
   createdAt     DateTime @default(now())
 
-  hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  hospital     Hospital      @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  appointments Appointment[]
 
   @@index([hospitalId, createdAt])
 }
@@ -318,16 +354,32 @@ model Appointment {
   patientId         String?
   patientName       String
   uhid              String
+  /// What it's for, as text, so it stays if the treatment is changed or deleted.
   appointmentType   String
+  treatmentId       String?
   date              DateTime          @db.Date
-  timeSlot          String
+  /// 24-hour, like 09:30. Empty only for old bookings whose time couldn't be read.
+  startTime         String            @default("")
+  endTime           String            @default("")
+  /// What was typed before bookings had real times.
+  timeSlot          String            @default("")
+  staffId           String?
   therapistOrDoctor String
+  place             AppointmentPlace  @default(NONE)
+  therapyRoomId     String?
+  /// The room's name when it was booked or completed.
+  placeName         String            @default("")
+  /// Who chose to book although it overlaps another booking.
+  overlapAcceptedBy String            @default("")
   status            AppointmentStatus @default(SCHEDULED)
   notes             String            @default("")
   createdAt         DateTime          @default(now())
 
-  hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
-  patient  Patient? @relation(fields: [patientId], references: [id], onDelete: SetNull)
+  hospital    Hospital     @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  patient     Patient?     @relation(fields: [patientId], references: [id], onDelete: SetNull)
+  treatment   Treatment?   @relation(fields: [treatmentId], references: [id], onDelete: SetNull)
+  staff       Staff?       @relation(fields: [staffId], references: [id], onDelete: SetNull)
+  therapyRoom TherapyRoom? @relation(fields: [therapyRoomId], references: [id], onDelete: SetNull)
 
   @@index([hospitalId, date])
 }

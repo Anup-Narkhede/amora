@@ -3,7 +3,9 @@ export class AppError extends Error {
   constructor(
     message: string,
     /** The HTTP status an API route answers with. */
-    readonly status = 400
+    readonly status = 400,
+    /** More to send with the message, such as the bookings that overlap. */
+    readonly data: Record<string, unknown> = {}
   ) {
     super(message);
     this.name = 'AppError';

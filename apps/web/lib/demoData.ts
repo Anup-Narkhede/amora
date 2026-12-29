@@ -110,6 +110,7 @@ export const DEMO_TREATMENTS: Omit<Treatment, 'id'>[] = [
     description: 'Full body herbal oil massage followed by steam',
     gstRate: 0,
     sacCode: '',
+    givenIn: 'THERAPY_ROOM',
   },
   {
     treatmentName: 'Shirodhara',
@@ -119,6 +120,7 @@ export const DEMO_TREATMENTS: Omit<Treatment, 'id'>[] = [
     description: 'Continuous stream of medicated oil on forehead',
     gstRate: 0,
     sacCode: '',
+    givenIn: 'THERAPY_ROOM',
   },
   {
     treatmentName: 'Kati Basti',
@@ -128,6 +130,7 @@ export const DEMO_TREATMENTS: Omit<Treatment, 'id'>[] = [
     description: 'Retaining warm medicated oil over lower back',
     gstRate: 0,
     sacCode: '',
+    givenIn: 'EITHER',
   },
   {
     treatmentName: 'Naadi Pariksha / Consultation',
@@ -137,6 +140,7 @@ export const DEMO_TREATMENTS: Omit<Treatment, 'id'>[] = [
     description: 'Pulse diagnosis and constitutional evaluation',
     gstRate: 0,
     sacCode: '',
+    givenIn: 'NO_ROOM',
   },
   {
     treatmentName: 'Janu Basti',
@@ -146,7 +150,13 @@ export const DEMO_TREATMENTS: Omit<Treatment, 'id'>[] = [
     description: 'Targeted knee joint oil retention therapy',
     gstRate: 0,
     sacCode: '',
+    givenIn: 'NOT_SET',
   },
+];
+
+export const DEMO_THERAPY_ROOMS = [
+  { name: 'Therapy Room 1', capacity: 1 },
+  { name: 'Therapy Room 2', capacity: 2 },
 ];
 
 export const DEMO_INVENTORY: Omit<InventoryItem, 'id'>[] = [

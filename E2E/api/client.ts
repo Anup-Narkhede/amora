@@ -41,6 +41,8 @@ import * as license from '@/app/api/license/route';
 import * as session from '@/app/api/session/route';
 import * as sessionPin from '@/app/api/session/pin/route';
 import * as settings from '@/app/api/settings/route';
+import * as therapyRooms from '@/app/api/therapy-rooms/route';
+import * as therapyRoom from '@/app/api/therapy-rooms/[id]/route';
 import * as staff from '@/app/api/staff/route';
 import * as staffMember from '@/app/api/staff/[id]/route';
 import * as treatments from '@/app/api/treatments/route';
@@ -60,7 +62,7 @@ const routes: Record<string, Record<string, unknown>> = {
   patients, 'patients/:id': patient, 'patients/:id/admission': admission, 'patients/:id/billable': billable,
   'patients/:id/care': care, 'patients/:id/consultations': consultations, 'patients/:id/diets': diets,
   'patients/:id/soap-notes': soapNotes, 'patients/:id/therapies': therapies, 'patients/:id/vitals': vitals,
-  rooms, 'rooms/:id': room, schedule, session, settings, staff, 'staff/:id': staffMember,
+  rooms, 'rooms/:id': room, 'therapy-rooms': therapyRooms, 'therapy-rooms/:id': therapyRoom, schedule, session, settings, staff, 'staff/:id': staffMember,
 };
 
 export interface Reply {
