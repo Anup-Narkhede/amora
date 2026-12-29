@@ -2,6 +2,7 @@ import { todayLocal } from '@/lib/dates';
 import { AppError } from '@/lib/errors';
 import { newId, nextNumber } from '@/lib/ids';
 import { parsePrice } from '@/lib/money';
+import { MEAL_STOPPED } from '../ipd/logic';
 import type { CareRecord } from '../ipd/types';
 import type { Patient } from '../patients/types';
 import type { Invoice, LineItem, PricedItem, TherapyOption } from './types';
@@ -91,7 +92,7 @@ export function therapyOptions(patient: Pick<Patient, 'id'>, care: CareRecord): 
       therapyId: therapy.id,
       meta: `${therapy.therapist} • ${therapy.date}`,
     }));
-  const meals: TherapyOption[] = care.diets.map((diet) => ({
+  const meals: TherapyOption[] = care.diets.filter((diet) => diet.status !== MEAL_STOPPED).map((diet) => ({
     id: `ipd-diet-${patient.id}-${diet.id}`,
     name: `Food / Diet: ${diet.meal} (${diet.directives})`,
     rate: 0,

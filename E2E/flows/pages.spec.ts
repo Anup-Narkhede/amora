@@ -10,6 +10,7 @@ const PAGES: [path: string, heading: string][] = [
   ['/panchakarma', 'Panchakarma'],
   ['/therapist', 'Therapy schedule'],
   ['/kitchen', 'Kitchen'],
+  ['/menus', 'Menus'],
   ['/rooms', 'Rooms'],
   ['/billing', 'Billing'],
   ['/claims', 'Insurance claims'],

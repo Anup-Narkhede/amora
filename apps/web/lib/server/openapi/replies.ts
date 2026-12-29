@@ -4,7 +4,8 @@ import type { Claim, ClaimDetails, Insurer } from '@/features/claims/types';
 import type { Appointment, Clash } from '@/features/appointments/logic';
 import type { HospitalProfile } from '@/features/hospitals/types';
 import type { InventoryItem } from '@/features/inventory/logic';
-import type { CareRecord, Diet, MealOrder, SoapNote, Therapy, Vitals } from '@/features/ipd/types';
+import type { Dish, MealTime } from '@/features/menus/logic';
+import type { CareRecord, Diet, DuplicateMeal, MealOrder, SoapNote, Therapy, Vitals } from '@/features/ipd/types';
 import type { PanchakarmaSession } from '@/features/panchakarma/logic';
 import type { Consultation, Patient } from '@/features/patients/types';
 import type { Prescription } from '@/features/prescriptions/logic';
@@ -46,9 +47,13 @@ const clash = reply<Clash>()('Clash', 'A booking that needs the same room, perso
   kind: z.enum(['ROOM', 'STAFF', 'PATIENT']), appointmentId: text, what: text.describe('The room or person booked twice'),
   patientName: text, startTime: text, endTime: text,
 });
+const duplicateMeal = reply<DuplicateMeal>()('DuplicateMeal', 'A patient who already has this meal on that day', {
+  patientId: text, patientName: text, meal: text, directives: text,
+});
 export const errorReply = z.strictObject({
   error: text.describe('What went wrong, worded for the user'),
   clashes: z.array(clash).optional().describe('With status 409, when a booking overlaps others'),
+  duplicates: z.array(duplicateMeal).optional().describe('With status 409, when patients already have the meal'),
 });
 names.add(errorReply, { id: 'Error' });
 
@@ -107,10 +112,17 @@ export const consultation = reply<Consultation>()('Consultation', "A doctor's co
 export const vitals = reply<Vitals>()('Vitals', 'Readings taken on the ward. A blank one says "Not measured".', {
   id: text, date: displayDate, bp: text, temp: text, pulse: text, spo2: text, nurse: text,
 });
-const dietFields = { id: text, date: displayDate, meal: text, directives: text, status: text };
+const dietFields = {
+  id: text, date: displayDate, meal: text, directives: text.describe('The dish, or what was typed'),
+  details: text.describe("The dish's tags and allergens"), note: text, status: text,
+};
 export const diet = reply<Diet>()('Meal', 'A meal ordered from the kitchen', dietFields);
 export const mealOrder = reply<MealOrder>()('MealOrder', 'A meal with the patient it is for', {
   ...dietFields, patientId: text, patientName: text, roomInfo: text,
+});
+export const mealTime = reply<MealTime>()('MealTime', 'When a meal is served', { id: text, name: text });
+export const dish = reply<Dish>()('Dish', 'A dish on the menu', {
+  id: text, name: text, mealTimeIds: z.array(text).describe('Empty when it suits any'), tags: text, allergens: text, isAvailable: z.boolean(),
 });
 export const therapy = reply<Therapy>()('Therapy', 'A therapy given during a stay', {
   id: text, date: displayDate, procedure: text, therapist: text, price: text.describe('Rupees, as text'),

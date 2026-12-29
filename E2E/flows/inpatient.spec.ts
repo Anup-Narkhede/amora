@@ -68,7 +68,11 @@ test('B10, B12: the kitchen sees each meal and updates only the chosen one', asy
   await admit(page, 'Ramesh Patil', '101');
   await openIpd(page, 'Ramesh Patil');
   await orderMeal(page, 'Mung Yusha');
-  await orderMeal(page, 'Laja Manda');
+  await page.getByLabel('Instructions').fill('Laja Manda');
+  await page.getByRole('button', { name: 'Send to kitchen' }).click();
+  await expect(page.getByRole('alertdialog')).toContainText('Mung Yusha'); // the same meal twice
+  await page.getByRole('button', { name: 'Order anyway' }).click();
+  await expect(row(page, 'Laja Manda')).toBeVisible();
 
   await page.goto('/kitchen');
   await expect(row(page, 'Mung Yusha')).toContainText('Breakfast (Pratashahara)');

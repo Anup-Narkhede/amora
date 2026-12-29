@@ -1,17 +1,24 @@
 'use client';
 
 import { useState, type FormEvent, type ReactNode } from 'react';
+import { toast } from 'sonner';
+import { ConfirmDialog } from '@/components/app/confirm-dialog';
 import { DataTable, type Column } from '@/components/app/data-table';
 import { SelectField, TextAreaField, TextField } from '@/components/app/fields';
 import { Section } from '@/components/app/page';
 import { StatusBadge } from '@/components/app/status-badge';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
+import { todayLocal } from '@/lib/dates';
+import { AppError, errorMessage } from '@/lib/errors';
 import { useAction, useForm } from '@/lib/hooks';
 import { formatRupees } from '@/lib/money';
 import type { Treatment } from '../../treatments/logic';
-import { careStore } from '../store';
-import type { Diet, SoapNote, Therapy, Vitals } from '../types';
+import { dishDetails, suits, type Dish, type MealTime } from '../../menus/logic';
+import { MEAL_STOPPED } from '../logic';
+import { careStore, mealOrderStore } from '../store';
+import { MealContent } from './meal-content';
+import type { Diet, DuplicateMeal, SoapNote, Therapy, Vitals } from '../types';
 
 /** A form for adding an entry beside the entries so far. */
 function EntryPanel<T extends { id: string }>({
@@ -92,41 +99,82 @@ export function VitalsTab({ patientId, entries, canEdit }: { patientId: string; 
   );
 }
 
-const MEALS = ['Breakfast (Pratashahara)', 'Lunch (Madhyahna Bhojana)', 'Evening Soup (Yusha)', 'Dinner (Ratri Bhojana)'];
+export function MealsTab({ patientId, entries, canEdit, isAdmitted, mealTimes, dishes }: {
+  patientId: string;
+  entries: Diet[];
+  canEdit: boolean;
+  isAdmitted: boolean;
+  mealTimes: MealTime[];
+  dishes: Dish[];
+}) {
+  const { save } = useAction();
+  const [pending, setPending] = useState(false);
+  const { values, setValues, bind } = useForm({ mealTimeId: '', dishId: '', directives: '', note: '', date: todayLocal() });
+  const [duplicates, setDuplicates] = useState<DuplicateMeal[]>([]);
+  const mealTime = mealTimes.find((time) => time.id === values.mealTimeId) ?? mealTimes[0];
+  const suitable = dishes.filter((dish) => dish.isAvailable && mealTime && suits(dish, mealTime.id));
+  const dish = suitable.find((item) => item.id === values.dishId);
 
-export function MealsTab({ patientId, entries, canEdit }: { patientId: string; entries: Diet[]; canEdit: boolean }) {
-  const { run, pending } = useAction();
-  const { values, setValues, bind } = useForm({ meal: MEALS[0], directives: '' });
+  const order = async (acceptedPatientIds: string[] = []) => {
+    if (!mealTime) return;
+    setPending(true);
+    try {
+      const input = { ...values, patientIds: [patientId], mealTimeId: mealTime.id, dishId: dish?.id ?? '', acceptedPatientIds };
+      await save(() => mealOrderStore.create(input), 'Meal sent to the kitchen.');
+      setValues((current) => ({ ...current, directives: '', note: '' }));
+    } catch (error) {
+      if (error instanceof AppError && error.data.duplicates) setDuplicates(error.data.duplicates as DuplicateMeal[]);
+      else toast.error(errorMessage(error));
+    }
+    setPending(false);
+  };
+
   return (
-    <EntryPanel
-      formTitle="Order a meal"
-      listTitle="Meals"
-      locked={canEdit ? undefined : VIEW_ONLY}
-      submitLabel="Send to kitchen"
-      pending={pending}
-      onSubmit={async () => {
-        if (await run(() => careStore.addDiet(patientId, values), 'Meal sent to the kitchen.')) {
-          setValues({ ...values, directives: '' });
+    <>
+      <EntryPanel
+        formTitle="Order a meal"
+        listTitle="Meals"
+        locked={!canEdit ? VIEW_ONLY : isAdmitted ? undefined : 'Meals can only be ordered while the patient is admitted.'}
+        submitLabel="Send to kitchen"
+        pending={pending}
+        onSubmit={() => void order()}
+        form={
+          <>
+            <SelectField label="Meal" options={mealTimes.map((time) => ({ value: time.id, label: time.name }))} {...bind('mealTimeId')} value={mealTime?.id ?? ''} />
+            <TextField label="Date" type="date" required min={todayLocal()} {...bind('date')} />
+            <SelectField
+              label="Dish"
+              hint={dish ? dishDetails(dish) : undefined}
+              options={[...suitable.map((item) => ({ value: item.id, label: item.name })), { value: '', label: 'Something else' }]}
+              {...bind('dishId')}
+              value={dish?.id ?? ''}
+            />
+            {!dish && <TextAreaField label="Instructions" required rows={3} placeholder="e.g. Mung Yusha with Laja Manda" {...bind('directives')} />}
+            <TextField label="Note for the kitchen" placeholder="e.g. Half portion" {...bind('note')} />
+          </>
         }
-      }}
-      form={
-        <>
-          <SelectField label="Meal" options={MEALS} {...bind('meal')} />
-          <TextAreaField label="Instructions" required rows={3} placeholder="e.g. Mung Yusha with Laja Manda" {...bind('directives')} />
-        </>
-      }
-      rows={entries}
-      empty="No meals ordered yet."
-      columns={[
-        { header: 'Meal', primary: true, cell: (entry) => entry.meal },
-        { header: 'Instructions', cell: (entry) => <span className="max-md:text-right">{entry.directives}</span> },
-        { header: 'Date', cell: (entry) => <span className="whitespace-nowrap tabular-nums">{entry.date}</span> },
-        {
-          header: 'Status',
-          cell: (entry) => <StatusBadge tone={entry.status === 'Delivered' ? 'success' : 'info'}>{entry.status}</StatusBadge>,
-        },
-      ]}
-    />
+        rows={entries}
+        empty="No meals ordered yet."
+        columns={[
+          { header: 'Meal', primary: true, cell: (entry) => entry.meal },
+          { header: 'What', cell: (entry) => <MealContent meal={entry} /> },
+          { header: 'Date', cell: (entry) => <span className="whitespace-nowrap tabular-nums">{entry.date}</span> },
+          {
+            header: 'Status',
+            cell: (entry) => <StatusBadge tone={entry.status === 'Delivered' ? 'success' : entry.status === MEAL_STOPPED ? 'neutral' : 'info'}>{entry.status}</StatusBadge>,
+          },
+        ]}
+      />
+      {duplicates.length > 0 && (
+        <ConfirmDialog
+          title="Order another for the same meal?"
+          description={`Already ordered for ${duplicates[0].meal} on that day: ${duplicates.map((item) => item.directives).join(', ')}.`}
+          confirmLabel="Order anyway"
+          onClose={() => setDuplicates([])}
+          onConfirm={() => void order([patientId])}
+        />
+      )}
+    </>
   );
 }
 

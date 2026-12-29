@@ -1,6 +1,7 @@
 import type { PrismaClient } from '@prisma/client';
 import { createStaff } from '@/features/staff/logic';
 import { newHospitalCode } from '@/features/hospitals/server';
+import { addDefaultMealTimes, listMealTimes } from '@/features/menus/server';
 import { insertStaff } from '@/features/staff/server';
 import * as demo from '@/lib/demoData';
 import { newId } from '@/lib/ids';
@@ -27,6 +28,9 @@ export async function createDemoHospital(prisma: PrismaClient, id: string, name 
     await db.room.createMany({ data: rows('rm', demo.DEMO_ROOMS) });
     await db.treatment.createMany({ data: rows('treat', demo.DEMO_TREATMENTS) });
     await db.therapyRoom.createMany({ data: rows('thr', demo.DEMO_THERAPY_ROOMS) });
+    await addDefaultMealTimes(db, id);
+    const times = await listMealTimes(db, id);
+    await db.dish.createMany({ data: rows('dish', demo.DEMO_DISHES).map(({ meals, ...dish }) => ({ ...dish, mealTimeIds: meals.map((index) => times[index].id) })) });
     await db.inventoryItem.createMany({
       data: rows('med', demo.DEMO_INVENTORY).map((item) => ({ ...item, expiryDate: toDbDate(item.expiryDate) })),
     });

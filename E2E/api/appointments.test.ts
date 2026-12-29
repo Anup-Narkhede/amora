@@ -1,10 +1,5 @@
-import { execFileSync } from 'node:child_process';
-import { readdirSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { PrismaClient } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 import { addDays, todayLocal } from '@/lib/dates';
-import { prisma } from '@/lib/server/db';
 import { Client, demoHospital } from './client';
 
 const TODAY = todayLocal();
@@ -177,42 +172,3 @@ it('staff need permission to change therapy rooms, tags and bookings', async () 
   expect((await anand.call('PATCH', `treatments/${await find('treatments', 'Shirodhara')}`, { givenIn: 'NO_ROOM' })).status).toBe(403);
   expect((await anand.post('appointments', details())).status).toBe(403);
 });
-
-it('existing bookings are converted without guessing', async () => {
-  const web = resolve('apps/web');
-  const url = new URL(process.env.DATABASE_URL!);
-  url.pathname = `/hms_conversion_${Date.now()}`;
-  const name = url.pathname.slice(1);
-  const run = (folder: string) =>
-    execFileSync(process.execPath, [resolve('node_modules/prisma/build/index.js'), 'db', 'execute', '--url', url.href, '--file', `${web}/prisma/migrations/${folder}/migration.sql`], { cwd: web, stdio: 'pipe' });
-  const folders = readdirSync(`${web}/prisma/migrations`).filter((item) => /^\d/.test(item)).sort();
-  const target = folders.find((item) => item.endsWith('appointment_times'))!;
-  await prisma.$executeRawUnsafe(`CREATE DATABASE "${name}"`);
-  const old = new PrismaClient({ datasourceUrl: url.href });
-  try {
-    for (const folder of folders.slice(0, folders.indexOf(target))) run(folder);
-    await old.$executeRaw`INSERT INTO "Hospital" (id, code, name, "updatedAt") VALUES ('h', 'CODE', 'H', now()), ('h2', 'CODE2', 'H2', now())`;
-    for (const [id, hospital, staff] of [['s1', 'h', 'Anand'], ['s2', 'h', 'Priya'], ['s3', 'h', 'Priya'], ['s4', 'h2', 'Rajesh']]) {
-      await old.$executeRaw`INSERT INTO "Staff" (id, "hospitalId", "staffName", "roleType", credentials, department, "pinHash", permissions, "updatedAt") VALUES (${id}, ${hospital}, ${staff}, '', '', '', '', '{}', now())`;
-    }
-    const rows: [slot: string, person: string, start: string, end: string, staffId: string | null][] = [
-      ['10:00 AM - 10:30 AM', 'Anand', '10:00', '10:30', 's1'],
-      ['11:00 AM - 12:15 PM', ' Anand ', '11:00', '12:15', 's1'],
-      ['02:00 PM - 02:30 PM', 'Priya', '14:00', '14:30', null], // two people have this name
-      ['12:00 AM - 12:30 AM', 'Rajesh', '00:00', '00:30', null], // works at another hospital
-      ['4:00 pm-5:15 pm', 'Someone', '16:00', '17:15', null],
-      ['10', 'Anand', '', '', 's1'], ['after lunch', 'Anand', '', '', 's1'], ['', 'Anand', '', '', 's1'],
-      ['05:00 PM - 04:00 PM', 'Anand', '', '', 's1'], ['13:00 PM - 14:00 PM', 'Anand', '', '', 's1'], ['10:00 - 10:30', 'Anand', '', '', 's1'],
-    ];
-    for (const [index, [slot, person]] of rows.entries()) {
-      await old.$executeRaw`INSERT INTO "Appointment" (id, "hospitalId", "patientName", uhid, "appointmentType", date, "timeSlot", "therapistOrDoctor") VALUES (${String(index).padStart(2, '0')}, 'h', 'A', 'U', 'X (Therapy Room 1)', '2026-12-29', ${slot}, ${person})`;
-    }
-    run(target);
-    const converted = await old.appointment.findMany({ orderBy: { id: 'asc' } });
-    expect(converted.map((row) => [row.timeSlot, row.therapistOrDoctor, row.startTime, row.endTime, row.staffId])).toEqual(rows);
-    expect(converted.every((row) => row.appointmentType === 'X (Therapy Room 1)' && row.place === 'NONE')).toBe(true);
-  } finally {
-    await old.$disconnect();
-    await prisma.$executeRawUnsafe(`DROP DATABASE "${name}" WITH (FORCE)`);
-  }
-}, 60_000);

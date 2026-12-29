@@ -131,15 +131,19 @@ export function writeRoute<Input>(
       await db.$queryRaw`SELECT id FROM "Hospital" WHERE id = ${hospitalId} FOR UPDATE`;
       const owner = await patientOfRecord(db, pattern, params.id);
       const outcome = await run({ db, hospitalId, user, params, query }, input);
-      await audit(db, request, {
-        hospitalId,
-        kind: 'CHANGE',
-        summary: describeRequest(request.method, pattern),
-        user,
-        patientId: patientOf(pattern, params, input, outcome) ?? owner,
-        recordId: params.id ?? (outcome as { id?: string } | undefined)?.id,
-        details: input,
-      });
+      const patientIds = (input as { patientIds?: string[] } | undefined)?.patientIds;
+      // A change for several patients is recorded under each of them.
+      for (const patientId of patientIds ? new Set(patientIds) : [patientOf(pattern, params, input, outcome) ?? owner]) {
+        await audit(db, request, {
+          hospitalId,
+          kind: 'CHANGE',
+          summary: describeRequest(request.method, pattern),
+          user,
+          patientId,
+          recordId: params.id ?? (outcome as { id?: string } | undefined)?.id,
+          details: input,
+        });
+      }
       return outcome;
     });
     return NextResponse.json(result ?? null);

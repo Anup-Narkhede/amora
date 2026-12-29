@@ -1,9 +1,13 @@
 import { formatDate, formatTime } from '@/lib/dates';
 import { AppError } from '@/lib/errors';
 import { newId } from '@/lib/ids';
-import type { Diet, SoapNote, Therapy, Vitals } from './types';
+import { dishDetails, suits, type Dish, type MealTime } from '../menus/logic';
+import type { SoapNote, Therapy, Vitals } from './types';
 
+/** The kitchen moves a meal through these. */
 export const DIET_STATUSES = ['Ordered for Kitchen', 'In Preparation', 'Delivered'] as const;
+/** Set when the patient goes home before the meal is delivered. It isn't cooked, and isn't deleted either. */
+export const MEAL_STOPPED = 'Stopped';
 
 export const NOT_MEASURED = 'Not measured';
 
@@ -32,9 +36,28 @@ export function createVitals(
   };
 }
 
-export function createDiet(meal: string, directives: string, now: Date = new Date()): Diet {
-  if (!directives.trim()) throw new AppError('Please enter the kitchen directives for this meal.');
-  return { id: newId('diet'), date: formatDate(now), meal, directives: directives.trim(), status: DIET_STATUSES[0] };
+/** A meal for one patient on one day, from the menu or typed. */
+export function createDiet(
+  order: { mealTime: MealTime; dish?: Dish; directives: string; note: string; date: string },
+  today: string
+) {
+  const { mealTime, dish, date } = order;
+  if (date < today) throw new AppError("Meals can't be ordered for a day in the past.");
+  if (dish && !dish.isAvailable) throw new AppError(`${dish.name} is switched off in Menus.`);
+  if (dish && !suits(dish, mealTime.id)) throw new AppError(`${dish.name} isn't served at ${mealTime.name}.`);
+  const directives = dish?.name ?? order.directives.trim();
+  if (!directives) throw new AppError('Choose a dish, or type what to prepare.');
+  return {
+    id: newId('diet'),
+    meal: mealTime.name,
+    mealTimeId: mealTime.id,
+    dishId: dish?.id ?? null,
+    directives,
+    details: dish ? dishDetails(dish) : '',
+    note: order.note.trim(),
+    status: DIET_STATUSES[0] as string,
+    servedOn: date,
+  };
 }
 
 /** A therapy as given, with its price at that time. Later changes to the price list don't alter it. */

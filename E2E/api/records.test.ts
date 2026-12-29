@@ -78,14 +78,16 @@ describe('inpatient care', () => {
     const { client, patientId, roomId } = await demoHospital();
     const ekta = await patientId('Ekta Tyagi');
     await client.post(`patients/${ekta}/admission`, { roomId: await roomId('101') });
-    const { data: soup } = await client.post(`patients/${ekta}/diets`, { meal: 'Lunch', directives: 'Soup' });
-    await client.post(`patients/${ekta}/diets`, { meal: 'Dinner', directives: 'Rice' });
+    const [, lunch, , dinner] = (await client.get('meal-times')).data;
+    const order = (mealTimeId: string, directives: string) => client.post('meal-orders', { patientIds: [ekta], mealTimeId, dishId: '', directives, date: todayLocal() });
+    const { data: [soup] } = await order(lunch.id, 'Soup');
+    await order(dinner.id, 'Rice');
     await client.post(`patients/${ekta}/therapies`, { treatmentId: '', procedure: 'Nasya', price: 700, therapist: 'Anand' });
     await client.post(`patients/${ekta}/soap-notes`, { note: 'Better' });
 
     await client.call('PATCH', `meal-orders/${soup.id}`, { status: 'Delivered' });
     const { data: today } = await client.get(`meal-orders?date=${todayLocal()}`);
-    expect(today.map((order: any) => [order.directives, order.status])).toEqual([['Rice', 'Ordered for Kitchen'], ['Soup', 'Delivered']]);
+    expect(today.map((order: any) => [order.directives, order.status])).toEqual([['Soup', 'Delivered'], ['Rice', 'Ordered for Kitchen']]);
     expect((await client.get('meal-orders?date=2020-01-01')).data).toEqual([]);
     expect((await client.get('meal-orders?date=nonsense')).status).toBe(400);
     expect((await client.get('schedule')).data).toMatchObject([{ patientName: 'Ekta Tyagi', therapyName: 'Nasya' }]);

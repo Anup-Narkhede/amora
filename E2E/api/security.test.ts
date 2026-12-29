@@ -7,6 +7,7 @@ import { Prisma } from '@prisma/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { issueLicense } from '@/features/license/server';
 import { BACKUP_TABLES, decryptBackup, encryptBackup, SKIPPED_TABLES } from '@/lib/server/backup';
+import { todayLocal } from '@/lib/dates';
 import { prisma } from '@/lib/server/db';
 import { createDemoHospital } from '@/lib/server/seed';
 import { Client, demoHospital } from './client';
@@ -174,12 +175,14 @@ describe('the activity log', () => {
     expect((await client.get('audit?date=2020-01-01')).data.entries).toEqual([]);
   });
   it('names the patient when only a meal is updated', async () => {
-    const { client, patientId } = await demoHospital();
+    const { client, patientId, roomId } = await demoHospital();
     const ekta = await patientId('Ekta Tyagi');
-    const { data: meal } = await client.post(`patients/${ekta}/diets`, { meal: 'Lunch', directives: 'Soup' });
+    await client.post(`patients/${ekta}/admission`, { roomId: await roomId('101') });
+    const [time] = (await client.get('meal-times')).data;
+    const { data: [meal] } = await client.post('meal-orders', { patientIds: [ekta], mealTimeId: time.id, dishId: '', directives: 'Soup', date: todayLocal() });
     expect((await client.call('PATCH', `meal-orders/${meal.id}`, { status: 'Delivered' })).status).toBe(200);
     const { data } = await client.get(`audit?patientId=${ekta}&kind=CHANGE`);
-    expect(data.entries).toHaveLength(2);
+    expect(data.entries).toHaveLength(3);
   });
   it('leaves nothing behind for a change that failed', async () => {
     const { client } = await demoHospital();

@@ -18,6 +18,7 @@ import type { Patient } from '@/features/patients/types';
 import { can, isPhysicianOrAdmin } from '@/features/session/logic';
 import { useSession } from '@/features/session/useSession';
 import { therapistOptions } from '@/features/staff/logic';
+import { dishStore, mealTimeStore } from '@/features/menus/store';
 import { staffStore } from '@/features/staff/store';
 import { treatmentStore } from '@/features/treatments/store';
 import { useAction, useCollection, useQuery } from '@/lib/hooks';
@@ -40,10 +41,12 @@ export default function InpatientPage() {
   );
   const { data: staff } = useCollection(session?.hospitalId ?? null, staffStore);
   const { data: treatments, loading: treatmentsLoading } = useCollection(session?.hospitalId ?? null, treatmentStore);
+  const { data: mealTimes, loading: mealTimesLoading } = useCollection(session?.hospitalId ?? null, mealTimeStore);
+  const { data: dishes, loading: dishesLoading } = useCollection(session?.hospitalId ?? null, dishStore);
   const { run, pending } = useAction();
   const [discharging, setDischarging] = useState(false);
 
-  if (!session || loading || treatmentsLoading) return <PageLoading />;
+  if (!session || loading || treatmentsLoading || mealTimesLoading || dishesLoading) return <PageLoading />;
   if (!chart) {
     return (
       <Page>
@@ -89,7 +92,9 @@ export default function InpatientPage() {
           <TabsTrigger value="notes">Round notes ({care.soapNotes.length})</TabsTrigger>
         </TabsList>
         <TabsContent value="vitals"><VitalsTab patientId={patient.id} entries={care.vitals} canEdit={canEdit} /></TabsContent>
-        <TabsContent value="meals"><MealsTab patientId={patient.id} entries={care.diets} canEdit={canEdit} /></TabsContent>
+        <TabsContent value="meals">
+          <MealsTab patientId={patient.id} entries={care.diets} canEdit={canEdit} isAdmitted={admitted} mealTimes={mealTimes} dishes={dishes} />
+        </TabsContent>
         <TabsContent value="therapies">
           <TherapiesTab patientId={patient.id} entries={care.therapies} canEdit={canEdit} therapists={therapistOptions(staff)} treatments={treatments} />
         </TabsContent>

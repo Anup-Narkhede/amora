@@ -1,25 +1,27 @@
 import type { Diet as DietRow, SoapNote as SoapRow, Therapy as TherapyRow, Vitals as VitalsRow } from '@prisma/client';
 import { z } from 'zod';
-import { formatDate, formatTime, isSameDay } from '@/lib/dates';
+import { formatDate, formatTime, todayLocal } from '@/lib/dates';
 import { AppError, notFound } from '@/lib/errors';
-import { newestFirst, type Db } from '@/lib/server/db';
-import { text } from '@/lib/server/fields';
+import { newId } from '@/lib/ids';
+import { newestFirst, toDbDate, type Db } from '@/lib/server/db';
+import { isoDate, text } from '@/lib/server/fields';
+import { getDish, listMealTimes } from '../menus/server';
 import { isHospitalized } from '../patients/logic';
 import { getPatient, listPatients } from '../patients/server';
 import type { Patient } from '../patients/types';
 import { checkAdmission } from '../rooms/logic';
 import { getRoom } from '../rooms/server';
 import type { Room } from '../rooms/types';
-import { createDiet, createSoapNote, createTherapy, createVitals, DIET_STATUSES } from './logic';
-import type { CareRecord, Diet, MealOrder, SoapNote, Therapy, Vitals } from './types';
+import { createDiet, createSoapNote, createTherapy, createVitals, DIET_STATUSES, MEAL_STOPPED } from './logic';
+import type { CareRecord, Diet, DuplicateMeal, MealOrder, SoapNote, Therapy, Vitals } from './types';
 
 const toVitals = ({ id, bp, temp, pulse, spo2, nurse, createdAt }: VitalsRow): Vitals => ({
   id, bp, temp, pulse, spo2, nurse,
   date: `${formatDate(createdAt)} ${formatTime(createdAt)}`,
 });
-const toDiet = ({ id, meal, directives, status, createdAt }: DietRow): Diet => ({
-  id, meal, directives, status,
-  date: formatDate(createdAt),
+const toDiet = ({ id, meal, directives, details, note, status, servedOn }: DietRow): Diet => ({
+  id, meal, directives, details, note, status,
+  date: formatDate(servedOn),
 });
 const toTherapy = ({ id, procedure, therapist, price, gstRate, sacCode, status, invoiceId, createdAt }: TherapyRow): Therapy => ({
   id, procedure, therapist, sacCode, status,
@@ -54,7 +56,15 @@ export async function getCareRecord(db: Db, patientId: string): Promise<CareReco
 }
 
 export const vitalsInput = z.object({ bp: text, temp: text, pulse: text, spo2: text });
-export const dietInput = z.object({ meal: text, directives: text });
+export const mealOrderInput = z.strictObject({
+  patientIds: z.array(text).min(1, 'choose at least one patient').max(200),
+  mealTimeId: text,
+  dishId: text.describe('Empty when directives says what to prepare'),
+  directives: text.default(''),
+  note: text.default(''),
+  date: isoDate,
+  acceptedPatientIds: z.array(text).max(200).default([]).describe('Patients who may get a second order for the same meal'),
+});
 export const therapyInput = z.strictObject({
   treatmentId: text.describe('From the price list, which sets the name, price and GST. Empty for something else.'),
   procedure: text.default('').describe('The name, when it is not on the price list'),
@@ -68,11 +78,6 @@ type Owner = { hospitalId: string; patientId: string };
 export async function addVitals(db: Db, owner: Owner, input: z.infer<typeof vitalsInput>, nurse: string) {
   const { date: _, ...data } = createVitals({ ...input, nurse });
   return toVitals(await db.vitals.create({ data: { ...data, ...owner } }));
-}
-
-export async function addDiet(db: Db, owner: Owner, input: z.infer<typeof dietInput>) {
-  const { date: _, ...data } = createDiet(input.meal, input.directives);
-  return toDiet(await db.diet.create({ data: { ...data, ...owner } }));
 }
 
 export async function addTherapy(db: Db, owner: Owner, input: z.infer<typeof therapyInput>) {
@@ -124,26 +129,76 @@ export async function dischargePatient(db: Db, hospitalId: string, patientId: st
     where: { patientId: patient.id, dischargedAt: null },
     data: { dischargedAt: new Date() },
   });
+  await db.diet.updateMany({
+    where: { patientId: patient.id, status: { not: 'Delivered' }, servedOn: { gte: toDbDate(todayLocal()) } },
+    data: { status: MEAL_STOPPED },
+  });
   await db.patient.update({ where: { id: patient.id }, data: { careStatus: 'PENDING_SETTLEMENT' } });
   return getPatient(db, hospitalId, patient.id);
 }
 
-/** Meals for everyone currently admitted, for one day or (with null) all days. */
-export async function listMealOrders(db: Db, hospitalId: string, isoDate: string | null): Promise<MealOrder[]> {
-  const inpatients = (await listPatients(db, hospitalId)).filter((patient) => isHospitalized(patient.careStatus));
-  const byId = new Map(inpatients.map((patient) => [patient.id, patient]));
-  const rows = await db.diet.findMany({ where: { patientId: { in: [...byId.keys()] } }, ...newestFirst });
-  return rows
-    .map((row) => {
-      const patient = byId.get(row.patientId)!;
-      return { ...toDiet(row), patientId: patient.id, patientName: patient.fullName, roomInfo: patient.careStatus };
-    })
-    .filter((order) => isoDate === null || isSameDay(order.date, isoDate));
+const toMealOrder = (row: DietRow, patient: Patient): MealOrder => ({
+  ...toDiet(row), patientId: patient.id, patientName: patient.fullName, roomInfo: patient.careStatus,
+});
+
+/**
+ * Orders one meal for one or more admitted patients: all of them, or none. Patients who already have an
+ * order for that meal and day are reported first, and get another only if that was accepted.
+ */
+export async function orderMeals(db: Db, hospitalId: string, input: z.infer<typeof mealOrderInput>): Promise<MealOrder[]> {
+  const mealTime = (await listMealTimes(db, hospitalId)).find((time) => time.id === input.mealTimeId);
+  if (!mealTime) throw notFound('The meal time');
+  const dish = input.dishId ? await getDish(db, hospitalId, input.dishId) : undefined;
+  const wanted = new Set(input.patientIds);
+  const patients = (await listPatients(db, hospitalId)).filter((patient) => wanted.has(patient.id));
+  if (patients.length !== wanted.size) throw notFound('A patient');
+  const notAdmitted = patients.filter((patient) => !isHospitalized(patient.careStatus));
+  if (notAdmitted.length > 0) {
+    throw new AppError(`Only admitted patients can be given meals. Not admitted: ${notAdmitted.map((patient) => patient.fullName).join(', ')}.`);
+  }
+  const { servedOn, ...meal } = createDiet({ ...input, mealTime, dish }, todayLocal());
+
+  const existing = await db.diet.findMany({
+    where: { patientId: { in: [...wanted] }, mealTimeId: mealTime.id, servedOn: toDbDate(servedOn), status: { not: MEAL_STOPPED } },
+    orderBy: { createdAt: 'asc' },
+  });
+  const duplicates: DuplicateMeal[] = existing.map(({ patientId, meal: name, directives }) => ({
+    patientId, patientName: patients.find((patient) => patient.id === patientId)!.fullName, meal: name, directives,
+  }));
+  if (duplicates.some((item) => !input.acceptedPatientIds.includes(item.patientId))) {
+    throw new AppError('Some of these patients already have this meal on that day. Confirm to order another.', 409, { duplicates });
+  }
+  const orders: MealOrder[] = [];
+  for (const patient of patients) {
+    const data = { ...meal, id: newId('diet'), hospitalId, patientId: patient.id, servedOn: toDbDate(servedOn) };
+    orders.push(toMealOrder(await db.diet.create({ data }), patient));
+  }
+  return orders;
+}
+
+/**
+ * Meals for everyone currently admitted, for one day or (with null) all days, in the order they're served.
+ * Meals stopped by a discharge are included from today on, so the kitchen sees that they're off.
+ */
+export async function listMealOrders(db: Db, hospitalId: string, date: string | null): Promise<MealOrder[]> {
+  const byId = new Map((await listPatients(db, hospitalId)).map((patient) => [patient.id, patient]));
+  const inpatients = [...byId.values()].filter((patient) => isHospitalized(patient.careStatus)).map((patient) => patient.id);
+  const rows = await db.diet.findMany({
+    where: {
+      hospitalId,
+      servedOn: date ? toDbDate(date) : undefined,
+      OR: [{ patientId: { in: inpatients } }, { status: MEAL_STOPPED, servedOn: { gte: toDbDate(todayLocal()) } }],
+    },
+    orderBy: [{ servedOn: 'desc' }, { mealTime: { position: 'asc' } }, { createdAt: 'desc' }],
+  });
+  return rows.map((row) => toMealOrder(row, byId.get(row.patientId)!));
 }
 
 export const mealStatusInput = z.object({ status: z.enum(DIET_STATUSES) });
 
 export async function setMealStatus(db: Db, hospitalId: string, id: string, status: string): Promise<Diet> {
-  if (!(await db.diet.findFirst({ where: { id, hospitalId } }))) throw notFound('The meal order');
+  const order = await db.diet.findFirst({ where: { id, hospitalId } });
+  if (!order) throw notFound('The meal order');
+  if (order.status === MEAL_STOPPED) throw new AppError('This meal was stopped because the patient was discharged.');
   return toDiet(await db.diet.update({ where: { id }, data: { status } }));
 }

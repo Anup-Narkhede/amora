@@ -12,7 +12,11 @@ export interface Diet {
   id: string;
   date: string;
   meal: string;
+  /** The dish, or what was typed. */
   directives: string;
+  /** The dish's tags and allergens when it was ordered. */
+  details: string;
+  note: string;
   status: string;
 }
 
@@ -41,6 +45,26 @@ export interface CareRecord {
   diets: Diet[];
   therapies: Therapy[];
   soapNotes: SoapNote[];
+}
+
+export interface MealOrderInput {
+  patientIds: string[];
+  mealTimeId: string;
+  /** Empty when `directives` says what to prepare. */
+  dishId: string;
+  directives: string;
+  note: string;
+  date: string;
+  /** Patients who may get a second order for this meal. */
+  acceptedPatientIds: string[];
+}
+
+/** A patient who already has an order for the same meal and day. */
+export interface DuplicateMeal {
+  patientId: string;
+  patientName: string;
+  meal: string;
+  directives: string;
 }
 
 export interface MealOrder extends Diet {

@@ -5,6 +5,7 @@ import { AppError } from '@/lib/errors';
 import { newId } from '@/lib/ids';
 import type { Db } from '@/lib/server/db';
 import { text } from '@/lib/server/fields';
+import { addDefaultMealTimes } from '../menus/server';
 import { cleanSettings, type Facility, type HospitalSettings } from '../settings/logic';
 import { setupAdmin } from '../staff/logic';
 import { insertStaff, requireGoodPin } from '../staff/server';
@@ -44,6 +45,7 @@ export async function addHospital(db: Db, input: z.infer<typeof hospitalInput>):
       address: input.address.trim(),
     },
   });
+  await addDefaultMealTimes(db, id);
   await insertStaff(db, id, setupAdmin(name), { pin, mustChangePin: true });
   return { id, name, city };
 }

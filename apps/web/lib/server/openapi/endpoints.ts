@@ -5,6 +5,7 @@ import * as claims from '@/features/claims/server';
 import * as hospitals from '@/features/hospitals/server';
 import * as inventory from '@/features/inventory/server';
 import * as ipd from '@/features/ipd/server';
+import * as menus from '@/features/menus/server';
 import * as panchakarma from '@/features/panchakarma/server';
 import * as patients from '@/features/patients/server';
 import * as prescriptions from '@/features/prescriptions/server';
@@ -89,13 +90,25 @@ export const endpoints: Endpoint[] = [
   inpatient('DELETE', '/patients/{id}/admission', 'Discharge a patient', replies.patient, { details: 'Frees the bed and marks the bill as due.' }),
   inpatient('GET', '/patients/{id}/care', 'Get the inpatient chart', replies.care),
   inpatient('POST', '/patients/{id}/vitals', 'Record vitals', replies.vitals, { body: ipd.vitalsInput, details: 'Leave a reading empty if it was not taken.' }),
-  inpatient('POST', '/patients/{id}/diets', 'Order a meal', replies.diet, { body: ipd.dietInput }),
   inpatient('POST', '/patients/{id}/therapies', 'Add a therapy', replies.therapy, { body: ipd.therapyInput, details: 'The price and GST come from the price list, and stay with the therapy if the list changes later.' }),
   inpatient('POST', '/patients/{id}/soap-notes', 'Add a round note', replies.soapNote, { body: ipd.soapInput, details: 'Doctors only.' }),
   inpatient('GET', '/meal-orders', 'List meals for admitted patients', z.array(replies.mealOrder), {
     query: { date: { schema: isoDate, description: 'One day only. Leave out for all days.' } },
   }),
+  inpatient('POST', '/meal-orders', 'Order a meal', z.array(replies.mealOrder), {
+    body: ipd.mealOrderInput,
+    details: 'For one or more admitted patients: all of them or none. Answers 409 with the duplicates when someone already has that meal; send those patients in acceptedPatientIds to order another.',
+  }),
   inpatient('PATCH', '/meal-orders/{id}', "Change a meal's status", replies.diet, { body: ipd.mealStatusInput }),
+
+  inpatient('GET', '/dishes', 'List dishes', z.array(replies.dish)),
+  inpatient('POST', '/dishes', 'Add a dish', replies.dish, { body: menus.dishInput }),
+  inpatient('PATCH', '/dishes/{id}', 'Change a dish', replies.dish, { body: menus.dishChange, details: 'Every field to edit it, or only isAvailable to switch it on or off.' }),
+  inpatient('DELETE', '/dishes/{id}', 'Delete a dish', replies.none, { details: 'Meals already ordered keep its name.' }),
+  inpatient('GET', '/meal-times', 'List meal times', z.array(replies.mealTime)),
+  inpatient('POST', '/meal-times', 'Add a meal time', replies.mealTime, { body: menus.mealTimeInput }),
+  inpatient('PATCH', '/meal-times/{id}', 'Rename or move a meal time', z.array(replies.mealTime), { body: menus.mealTimeChange }),
+  inpatient('DELETE', '/meal-times/{id}', 'Delete a meal time', replies.none),
 
   daily('GET', '/appointments', 'List appointments', z.array(replies.appointment)),
   daily('POST', '/appointments', 'Book an appointment', replies.appointment, { body: appointments.appointmentInput, details: 'Leave patientId empty for a walk-in. Answers 409 with the clashes when it overlaps another booking; send those in acceptedClashes to book anyway.' }),

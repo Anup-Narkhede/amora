@@ -27,7 +27,10 @@ import * as admission from '@/app/api/patients/[id]/admission/route';
 import * as billable from '@/app/api/patients/[id]/billable/route';
 import * as care from '@/app/api/patients/[id]/care/route';
 import * as consultations from '@/app/api/patients/[id]/consultations/route';
-import * as diets from '@/app/api/patients/[id]/diets/route';
+import * as dishes from '@/app/api/dishes/route';
+import * as dish from '@/app/api/dishes/[id]/route';
+import * as mealTimes from '@/app/api/meal-times/route';
+import * as mealTime from '@/app/api/meal-times/[id]/route';
 import * as insurance from '@/app/api/patients/[id]/insurance/route';
 import * as soapNotes from '@/app/api/patients/[id]/soap-notes/route';
 import * as therapies from '@/app/api/patients/[id]/therapies/route';
@@ -58,9 +61,10 @@ const routes: Record<string, Record<string, unknown>> = {
   'claim-payments/:id': claimPayment, claims, 'claims/:id': claim, 'claims/:id/close': closeClaim,
   'claims/:id/follow-ups': followUps, 'claims/:id/payments': payments, income, insurers, 'insurers/:id': insurer,
   'patients/:id/insurance': insurance, hospitals, 'hospitals/:id/staff': logins, inventory, 'inventory/:id': inventoryItem, invoices,
+  dishes, 'dishes/:id': dish, 'meal-times': mealTimes, 'meal-times/:id': mealTime,
   'meal-orders': mealOrders, 'meal-orders/:id': mealOrder, panchakarma, 'panchakarma/:id': protocol,
   patients, 'patients/:id': patient, 'patients/:id/admission': admission, 'patients/:id/billable': billable,
-  'patients/:id/care': care, 'patients/:id/consultations': consultations, 'patients/:id/diets': diets,
+  'patients/:id/care': care, 'patients/:id/consultations': consultations,
   'patients/:id/soap-notes': soapNotes, 'patients/:id/therapies': therapies, 'patients/:id/vitals': vitals,
   rooms, 'rooms/:id': room, 'therapy-rooms': therapyRooms, 'therapy-rooms/:id': therapyRoom, schedule, session, settings, staff, 'staff/:id': staffMember,
 };

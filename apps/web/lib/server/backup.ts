@@ -4,7 +4,7 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 
 /** Every table, parents before children, so they can be put back in this order. */
 export const BACKUP_TABLES = [
-  'Hospital', 'Staff', 'Insurer', 'Patient', 'InsurancePolicy', 'Room', 'Admission', 'Consultation', 'Vitals', 'Diet', 'SoapNote',
+  'Hospital', 'Staff', 'Insurer', 'Patient', 'InsurancePolicy', 'Room', 'Admission', 'Consultation', 'Vitals', 'MealTime', 'Dish', 'Diet', 'SoapNote',
   'Treatment', 'TherapyRoom', 'InventoryItem', 'Appointment', 'Prescription', 'PanchakarmaProtocol', 'Invoice', 'InvoiceItem', 'Therapy', 'Claim',
   'ClaimEvent', 'ClaimPayment', 'AuditEntry',
 ] as const;

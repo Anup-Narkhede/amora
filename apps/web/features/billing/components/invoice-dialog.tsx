@@ -6,6 +6,7 @@ import { CheckboxField, SelectField, TextField } from '@/components/app/fields';
 import { FormDialog } from '@/components/app/form-dialog';
 import { PrintDetails, PrintDocument, PrintSection, PrintTable } from '@/components/print/print';
 import { Button } from '@/components/ui/button';
+import { MEAL_STOPPED } from '@/features/ipd/logic';
 import { isPendingSettlement } from '@/features/patients/logic';
 import type { Patient } from '@/features/patients/types';
 import { treatmentStore } from '@/features/treatments/store';
@@ -268,6 +269,7 @@ function CareSummaryPrint({ patient, billable: { care }, bill }: {
   billable: BillableCare;
   bill: ReturnType<typeof priceItems>;
 }) {
+  const meals = care.diets.filter((entry) => entry.status !== MEAL_STOPPED);
   return (
     <PrintDocument title="Care and bill summary">
       <PrintDetails items={[['Patient', patient.fullName], ['UHID', patient.uhid], ['Status', patient.careStatus]]} />
@@ -281,9 +283,9 @@ function CareSummaryPrint({ patient, billable: { care }, bill }: {
           <PrintTable headers={['Date', 'Therapy', 'Therapist', 'Price']} rows={care.therapies.map((entry) => [entry.date, entry.procedure, entry.therapist, formatRupees(entry.price)])} />
         </PrintSection>
       )}
-      {care.diets.length > 0 && (
+      {meals.length > 0 && (
         <PrintSection title="Meals">
-          <PrintTable headers={['Date', 'Meal', 'Details']} rows={care.diets.map((entry) => [entry.date, entry.meal, entry.directives])} />
+          <PrintTable headers={['Date', 'Meal', 'Details']} rows={meals.map((entry) => [entry.date, entry.meal, entry.directives])} />
         </PrintSection>
       )}
       <PrintSection title="Bill so far (not a receipt)">

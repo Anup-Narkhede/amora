@@ -100,6 +100,17 @@ patient keeps the price and GST it had that day. "Something else" covers what is
 
 The rule is `findClashes` in `features/appointments/logic.ts`, used by both the form and the server.
 
+## How menus and meals work
+
+- **Menus** has the dishes and meal times, both editable. Switch a dish off to pause it.
+- **Assign** sends a dish to the kitchen for one or more admitted patients: all of them or none. It asks before
+  giving someone a second order for the same meal and day. The inpatient **Meals** tab uses the same menu.
+- An order keeps the dish's name, tags and allergens as they were. Allergens are shown, not checked: patients
+  have no allergy record yet.
+- A discharge marks undelivered meals from that day on as stopped. They stay visible, but off the printed list
+  and the bill.
+- Meals are on the bill at no charge.
+
 ## How insurance claims work
 
 A claim is open until its money is recorded with a bank reference (UTR), or it's closed or rejected

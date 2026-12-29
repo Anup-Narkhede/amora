@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createDiet, createSoapNote, createTherapy, createVitals,
 } from '@/features/ipd/logic';
+import { checkDish } from '@/features/menus/logic';
 
 const NOW = new Date(2026, 11, 29, 16, 5);
 
@@ -24,11 +25,31 @@ describe('createVitals', () => {
 });
 
 describe('meals', () => {
-  it('B10: every meal gets its own id', () =>
-    expect(createDiet('Lunch', 'Soup', NOW).id).not.toBe(createDiet('Lunch', 'Soup', NOW).id));
+  const lunch = { id: 'm1', name: 'Lunch' };
+  const dish = { id: 'd1', name: 'Mung Yusha', mealTimeIds: ['m1'], tags: 'No salt', allergens: 'milk', isAvailable: true };
+  const order = { mealTime: lunch, directives: ' Soup ', note: ' half ', date: '2026-12-29' };
+  const create = (more: object = {}) => createDiet({ ...order, ...more }, '2026-12-29');
+  it('B10: every meal gets its own id', () => expect(create().id).not.toBe(create().id));
   it('B12: is saved with a status the kitchen uses', () =>
-    expect(createDiet('Lunch', ' Soup ', NOW)).toMatchObject({ meal: 'Lunch', directives: 'Soup', status: 'Ordered for Kitchen' }));
-  it('needs directives', () => expect(() => createDiet('Lunch', '  ', NOW)).toThrow('directives'));
+    expect(create()).toMatchObject({ meal: 'Lunch', directives: 'Soup', note: 'half', status: 'Ordered for Kitchen', dishId: null }));
+  it('from the menu keeps the dish’s name, tags and allergens', () =>
+    expect(create({ dish })).toMatchObject({ directives: 'Mung Yusha', details: 'No salt. Contains milk', dishId: 'd1' }));
+  it('refuses a dish that is off or not for this meal, an empty order, and the past', () => {
+    expect(() => create({ dish: { ...dish, isAvailable: false } })).toThrow('switched off');
+    expect(() => create({ dish: { ...dish, mealTimeIds: ['m2'] } })).toThrow("isn't served at Lunch");
+    expect(() => create({ directives: ' ' })).toThrow('Choose a dish');
+    expect(() => create({ date: '2026-12-28' })).toThrow('past');
+    expect(create({ dish: { ...dish, mealTimeIds: [] }, date: '2027-01-02' }).servedOn).toBe('2027-01-02');
+  });
+});
+
+it('checkDish tidies the name, keeps the order of the day, and refuses repeats', () => {
+  const times = [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }];
+  const input = { name: ' Mung  Yusha ', mealTimeIds: ['b', 'a'], tags: '', allergens: ' milk ' };
+  expect(checkDish(input, [], times)).toEqual({ name: 'Mung Yusha', mealTimeIds: ['a', 'b'], tags: '', allergens: 'milk' });
+  expect(() => checkDish(input, [{ name: 'MUNG yusha' }], times)).toThrow('already exists');
+  expect(() => checkDish({ ...input, name: ' ' }, [], times)).toThrow('name');
+  expect(() => checkDish({ ...input, mealTimeIds: ['x'] }, [], times)).toThrow('listed meal times');
 });
 
 it('createSoapNote needs text', () => {

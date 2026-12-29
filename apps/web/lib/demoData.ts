@@ -159,6 +159,14 @@ export const DEMO_THERAPY_ROOMS = [
   { name: 'Therapy Room 2', capacity: 2 },
 ];
 
+/** `meals` are positions in the default meal times. */
+export const DEMO_DISHES = [
+  { name: 'Mung Yusha', meals: [2, 3], tags: 'Light, no salt', allergens: '' },
+  { name: 'Laja Manda', meals: [0, 2], tags: 'Light, soft', allergens: '' },
+  { name: 'Khichdi with ghee', meals: [1, 3], tags: 'Warm, mild', allergens: 'milk' },
+  { name: 'Buttermilk (Takra)', meals: [], tags: '', allergens: 'milk' },
+];
+
 export const DEMO_INVENTORY: Omit<InventoryItem, 'id'>[] = [
   {
     name: 'Mahanarayana Taila',

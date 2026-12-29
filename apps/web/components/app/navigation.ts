@@ -1,6 +1,6 @@
 import {
   BedDouble, CalendarDays, ChartColumn, ChefHat, ClipboardList, FileText, Leaf, LayoutDashboard, LockKeyhole, ScrollText,
-  Pill, ReceiptIndianRupee, Settings, ShieldCheck, Tags, UserRoundCog, UsersRound, type LucideIcon,
+  Pill, ReceiptIndianRupee, Settings, ShieldCheck, Soup, Tags, UserRoundCog, UsersRound, type LucideIcon,
 } from 'lucide-react';
 import type { Area } from '@/features/session/types';
 
@@ -29,6 +29,7 @@ export const NAVIGATION: { heading: string; items: NavItem[] }[] = [
       { label: 'Panchakarma', href: '/panchakarma', icon: Leaf },
       { label: 'Therapy schedule', href: '/therapist', icon: ClipboardList },
       { label: 'Kitchen', href: '/kitchen', icon: ChefHat, area: 'kitchen' },
+      { label: 'Menus', href: '/menus', icon: Soup, area: 'kitchen' },
       { label: 'Rooms', href: '/rooms', icon: BedDouble, area: 'rooms' },
     ],
   },

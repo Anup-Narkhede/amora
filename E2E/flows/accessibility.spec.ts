@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, signInToDashboard, test } from './helpers';
 
 const PAGES = [
-  '/', '/patients', '/appointments', '/prescriptions', '/panchakarma', '/therapist', '/kitchen', '/rooms', '/billing', '/claims',
+  '/', '/patients', '/appointments', '/prescriptions', '/panchakarma', '/therapist', '/kitchen', '/menus', '/rooms', '/billing', '/claims',
   '/reports', '/inventory', '/treatments', '/staff', '/staff-access', '/audit', '/settings', '/patients/UHID-2026-0001', '/ipd/UHID-2026-0001',
 ];
 

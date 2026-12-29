@@ -99,6 +99,8 @@ model Hospital {
   inventory     InventoryItem[]
   appointments  Appointment[]
   therapyRooms  TherapyRoom[]
+  mealTimes     MealTime[]
+  dishes        Dish[]
   prescriptions Prescription[]
   protocols     PanchakarmaProtocol[]
   invoices      Invoice[]
@@ -249,19 +251,60 @@ model Vitals {
   @@index([patientId, createdAt])
 }
 
+/// A meal ordered for a patient.
 model Diet {
   id         String   @id
   hospitalId String
   patientId  String
+  /// The meal time and dish as text, so later changes to the menu don't alter past orders.
   meal       String
   directives String
+  /// The dish's tags and allergens when it was ordered.
+  details    String   @default("")
+  note       String   @default("")
+  servedOn   DateTime @default(now()) @db.Date
+  mealTimeId String?
+  dishId     String?
   status     String
   createdAt  DateTime @default(now())
 
-  hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
-  patient  Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  hospital Hospital  @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  patient  Patient   @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  mealTime MealTime? @relation(fields: [mealTimeId], references: [id], onDelete: SetNull)
+  dish     Dish?     @relation(fields: [dishId], references: [id], onDelete: SetNull)
 
   @@index([patientId, createdAt])
+  @@index([hospitalId, servedOn])
+}
+
+/// When meals are served, in the order of the day.
+model MealTime {
+  id         String @id
+  hospitalId String
+  name       String
+  position   Int
+
+  hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  diets    Diet[]
+
+  @@unique([hospitalId, name])
+}
+
+model Dish {
+  id          String   @id
+  hospitalId  String
+  name        String
+  /// Meal times it suits. Empty for any.
+  mealTimeIds String[]
+  tags        String   @default("")
+  allergens   String   @default("")
+  isAvailable Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  diets    Diet[]
+
+  @@unique([hospitalId, name])
 }
 
 model Therapy {

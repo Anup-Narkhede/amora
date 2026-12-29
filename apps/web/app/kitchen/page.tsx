@@ -6,21 +6,23 @@ import { DataTable } from '@/components/app/data-table';
 import { SelectField } from '@/components/app/fields';
 import { Page, PageHeader, PageLoading, Section } from '@/components/app/page';
 import { PrintDocument, PrintTable, usePrint } from '@/components/print/print';
+import { StatusBadge } from '@/components/app/status-badge';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { DIET_STATUSES } from '@/features/ipd/logic';
+import { MealContent } from '@/features/ipd/components/meal-content';
+import { DIET_STATUSES, MEAL_STOPPED } from '@/features/ipd/logic';
 import { mealOrderStore } from '@/features/ipd/store';
 import type { MealOrder } from '@/features/ipd/types';
 import { shortStatus } from '@/features/patients/logic';
 import { can } from '@/features/session/logic';
 import { useSession } from '@/features/session/useSession';
-import { formatDate, todayLocal } from '@/lib/dates';
+import { addDays, formatDate, todayLocal } from '@/lib/dates';
 import { useAction, useQuery } from '@/lib/hooks';
 
 export default function KitchenPage() {
   const session = useSession('kitchen');
   const [range, setRange] = useState('today');
-  const date = range === 'today' ? todayLocal() : null;
+  const date = range === 'all' ? null : addDays(todayLocal(), range === 'today' ? 0 : 1);
   const { data: orders, loading, error } = useQuery<MealOrder[]>(
     session && [session.hospitalId, 'meal-orders', date],
     () => mealOrderStore.list(date),
@@ -30,37 +32,41 @@ export default function KitchenPage() {
   const { print, printArea } = usePrint();
   if (!session) return <PageLoading />;
   const canEdit = can(session.user, 'kitchen', 'edit');
+  const toCook = orders.filter((order) => order.status !== MEAL_STOPPED);
 
   return (
     <Page>
       <PageHeader title="Kitchen" description="Pathya Aahar meals for admitted patients">
-        <Button variant="outline" disabled={orders.length === 0} onClick={() => print(<KitchenPrint orders={orders} />)}>
+        <Button variant="outline" disabled={toCook.length === 0} onClick={() => print(<KitchenPrint orders={toCook} title={date ? formatDate(new Date(`${date}T12:00`)) : 'all dates'} />)}>
           <Printer /> Print list
         </Button>
       </PageHeader>
       <Tabs value={range} onValueChange={setRange} className="gap-4">
         <TabsList>
           <TabsTrigger value="today">Today</TabsTrigger>
+          <TabsTrigger value="tomorrow">Tomorrow</TabsTrigger>
           <TabsTrigger value="all">All dates</TabsTrigger>
         </TabsList>
         <TabsContent value={range}>
-          <Section title={`Meals (${orders.length})`}>
+          <Section title={`Meals (${toCook.length})`}>
             <DataTable
               label="Meals"
               rows={orders}
               rowKey={(order) => order.id}
               loading={loading}
               error={error}
-              empty={date ? 'No meals ordered today.' : 'No meals ordered.'}
+              empty={date ? `No meals ordered for ${range}.` : 'No meals ordered.'}
               columns={[
                 { header: 'Patient', primary: true, cell: (order) => order.patientName },
                 { header: 'Room', cell: (order) => shortStatus(order.roomInfo) },
                 { header: 'Meal', cell: (order) => order.meal },
-                { header: 'Instructions', cell: (order) => <span className="font-medium max-md:text-right">{order.directives}</span> },
+                { header: 'What', cell: (order) => <MealContent meal={order} /> },
                 { header: 'Date', cell: (order) => <span className="whitespace-nowrap tabular-nums">{order.date}</span> },
                 {
                   header: 'Status',
-                  cell: (order) => (
+                  cell: (order) => order.status === MEAL_STOPPED ? (
+                    <StatusBadge tone="neutral">Stopped: patient went home</StatusBadge>
+                  ) : (
                     <SelectField
                       label={`Status of ${order.meal} for ${order.patientName}`}
                       hideLabel
@@ -82,12 +88,12 @@ export default function KitchenPage() {
   );
 }
 
-function KitchenPrint({ orders }: { orders: MealOrder[] }) {
+function KitchenPrint({ orders, title }: { orders: MealOrder[]; title: string }) {
   return (
-    <PrintDocument title={`Kitchen list, ${formatDate()}`}>
+    <PrintDocument title={`Kitchen list, ${title}`}>
       <PrintTable
-        headers={['Room', 'Patient', 'Meal', 'Instructions', 'Status']}
-        rows={orders.map((order) => [shortStatus(order.roomInfo), order.patientName, order.meal, order.directives, order.status])}
+        headers={['Room', 'Patient', 'Date', 'Meal', 'What', 'Status']}
+        rows={orders.map((order) => [shortStatus(order.roomInfo), order.patientName, order.date, order.meal, [order.directives, order.details, order.note].filter(Boolean).join('. '), order.status])}
       />
     </PrintDocument>
   );
