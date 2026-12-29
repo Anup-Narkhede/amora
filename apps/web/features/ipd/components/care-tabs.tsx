@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { useAction, useForm } from '@/lib/hooks';
 import { formatRupees } from '@/lib/money';
+import type { Treatment } from '../../treatments/logic';
 import { careStore } from '../store';
 import type { Diet, SoapNote, Therapy, Vitals } from '../types';
 
@@ -129,21 +130,18 @@ export function MealsTab({ patientId, entries, canEdit }: { patientId: string; e
   );
 }
 
-const PROCEDURES = [
-  'Nasya — ₹700 (45 Mins)',
-  'Abhyanga & Swedana — ₹1200 (60 Mins)',
-  'Shirodhara — ₹1500 (45 Mins)',
-  'Basti Karma — ₹1000 (30 Mins)',
-];
-
-export function TherapiesTab({ patientId, entries, canEdit, therapists }: {
+export function TherapiesTab({ patientId, entries, canEdit, therapists, treatments }: {
   patientId: string;
   entries: Therapy[];
   canEdit: boolean;
   therapists: string[];
+  treatments: Treatment[];
 }) {
   const { run, pending } = useAction();
-  const [procedure, setProcedure] = useState(PROCEDURES[0]);
+  const [chosenTreatment, setTreatment] = useState<string | null>(null);
+  const [custom, setCustom] = useState({ procedure: '', price: '' });
+  const isListed = chosenTreatment === '' || treatments.some((item) => item.id === chosenTreatment);
+  const treatmentId = isListed ? chosenTreatment! : (treatments[0]?.id ?? '');
   const [chosenTherapist, setTherapist] = useState('');
   const therapist = therapists.includes(chosenTherapist) ? chosenTherapist : therapists[0];
   return (
@@ -153,12 +151,31 @@ export function TherapiesTab({ patientId, entries, canEdit, therapists }: {
       locked={canEdit ? undefined : VIEW_ONLY}
       submitLabel="Add therapy"
       pending={pending}
-      onSubmit={() =>
-        void run(() => careStore.addTherapy(patientId, { procedure, therapist }), 'Therapy added to the chart and the bill.')
-      }
+      onSubmit={async () => {
+        const input = treatmentId ? { procedure: '', price: 0 } : { procedure: custom.procedure, price: Number(custom.price) };
+        const added = await run(() => careStore.addTherapy(patientId, { treatmentId, ...input, therapist }), 'Therapy added to the chart and the bill.');
+        if (added) setCustom({ procedure: '', price: '' });
+      }}
       form={
         <>
-          <SelectField label="Procedure" options={PROCEDURES} value={procedure} onChange={setProcedure} />
+          <SelectField
+            label="Procedure"
+            options={[
+              ...treatments.map((item) => ({
+                value: item.id,
+                label: `${item.treatmentName} (${formatRupees(item.price)}${item.gstRate > 0 ? ` + ${item.gstRate}% GST` : ''})`,
+              })),
+              { value: '', label: 'Something else' },
+            ]}
+            value={treatmentId}
+            onChange={setTreatment}
+          />
+          {!treatmentId && (
+            <>
+              <TextField label="Name" required value={custom.procedure} onChange={(procedure) => setCustom((current) => ({ ...current, procedure }))} />
+              <TextField label="Price (₹)" type="number" min={0} step="0.01" required value={custom.price} onChange={(price) => setCustom((current) => ({ ...current, price }))} />
+            </>
+          )}
           <SelectField label="Therapist" options={therapists} value={therapist} onChange={setTherapist} />
         </>
       }

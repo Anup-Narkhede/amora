@@ -241,7 +241,7 @@ describe('backups', () => {
     const { client, patientId, roomId } = await demoHospital();
     const ekta = await patientId('Ekta Tyagi');
     await client.post(`patients/${ekta}/admission`, { roomId: await roomId('101') });
-    await client.post(`patients/${ekta}/therapies`, { procedure: 'Nasya — ₹700 (45 Mins)', therapist: 'Anand' });
+    await client.post(`patients/${ekta}/therapies`, { treatmentId: '', procedure: 'Nasya', price: 700, therapist: 'Anand' });
     const folder = mkdtempSync(join(tmpdir(), 'hms-backup-'));
     const run = (...args: string[]) =>
       execFileSync(process.execPath, ['node_modules/tsx/dist/cli.mjs', '--tsconfig', 'apps/web/tsconfig.json', 'apps/web/scripts/backup.ts', ...args], {

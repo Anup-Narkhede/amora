@@ -1,22 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
-  createDiet, createSoapNote, createTherapy, createVitals, parseProcedure,
+  createDiet, createSoapNote, createTherapy, createVitals,
 } from '@/features/ipd/logic';
 
 const NOW = new Date(2026, 11, 29, 16, 5);
 
-it.each([
-  ['Shirodhara — ₹1500 (45 Mins)', { name: 'Shirodhara', price: 1500 }],
-  ['Abhyanga & Swedana — ₹1,200 (60 Mins)', { name: 'Abhyanga & Swedana', price: 1200 }],
-  ['Nasya', { name: 'Nasya', price: 0 }],
-  ['', { name: '', price: 0 }],
-])('parseProcedure(%j)', (label, expected) => expect(parseProcedure(label)).toEqual(expected));
-
-it('createTherapy records the name, price and date', () => {
-  expect(createTherapy('Shirodhara — ₹1500 (45 Mins)', 'Anand', NOW)).toMatchObject({
-    procedure: 'Shirodhara', price: '1500', therapist: 'Anand', date: 'Dec 29, 2026',
+it('createTherapy keeps the name, price and GST it was given with', () => {
+  const given = { name: ' Shirodhara ', price: 1500, gstRate: 5, sacCode: '9993' };
+  expect(createTherapy(given, 'Anand', NOW)).toMatchObject({
+    procedure: 'Shirodhara', price: '1500', gstRate: 5, sacCode: '9993', therapist: 'Anand', date: 'Dec 29, 2026', isBilled: false,
   });
-  expect(() => createTherapy('', 'Anand', NOW)).toThrow('procedure');
+  expect(() => createTherapy({ ...given, name: ' ' }, 'Anand', NOW)).toThrow('which therapy');
+  for (const price of [-1, NaN]) expect(() => createTherapy({ ...given, price }, 'Anand', NOW)).toThrow('price');
 });
 
 describe('createVitals', () => {

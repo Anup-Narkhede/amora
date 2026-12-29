@@ -21,9 +21,10 @@ const toDiet = ({ id, meal, directives, status, createdAt }: DietRow): Diet => (
   id, meal, directives, status,
   date: formatDate(createdAt),
 });
-const toTherapy = ({ id, procedure, therapist, price, status, invoiceId, createdAt }: TherapyRow): Therapy => ({
-  id, procedure, therapist, status,
+const toTherapy = ({ id, procedure, therapist, price, gstRate, sacCode, status, invoiceId, createdAt }: TherapyRow): Therapy => ({
+  id, procedure, therapist, sacCode, status,
   price: price.toString(),
+  gstRate: gstRate.toNumber(),
   isBilled: invoiceId !== null,
   date: formatDate(createdAt),
 });
@@ -54,7 +55,12 @@ export async function getCareRecord(db: Db, patientId: string): Promise<CareReco
 
 export const vitalsInput = z.object({ bp: text, temp: text, pulse: text, spo2: text });
 export const dietInput = z.object({ meal: text, directives: text });
-export const therapyInput = z.object({ procedure: text, therapist: text });
+export const therapyInput = z.strictObject({
+  treatmentId: text.describe('From the price list, which sets the name, price and GST. Empty for something else.'),
+  procedure: text.default('').describe('The name, when it is not on the price list'),
+  price: z.number().default(0).describe('Rupees, when it is not on the price list'),
+  therapist: text,
+});
 export const soapInput = z.object({ note: text });
 
 type Owner = { hospitalId: string; patientId: string };
@@ -70,7 +76,14 @@ export async function addDiet(db: Db, owner: Owner, input: z.infer<typeof dietIn
 }
 
 export async function addTherapy(db: Db, owner: Owner, input: z.infer<typeof therapyInput>) {
-  const { date: _, isBilled: __, ...data } = createTherapy(input.procedure, input.therapist);
+  const treatment = input.treatmentId
+    ? await db.treatment.findFirst({ where: { id: input.treatmentId, hospitalId: owner.hospitalId } })
+    : undefined;
+  if (treatment === null) throw notFound('The treatment');
+  const given = treatment
+    ? { name: treatment.treatmentName, price: treatment.price.toNumber(), gstRate: treatment.gstRate.toNumber(), sacCode: treatment.sacCode }
+    : { name: input.procedure, price: input.price, gstRate: 0, sacCode: '' };
+  const { date: _, isBilled: __, ...data } = createTherapy(given, input.therapist);
   return toTherapy(await db.therapy.create({ data: { ...data, ...owner } }));
 }
 

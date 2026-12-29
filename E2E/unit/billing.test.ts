@@ -6,7 +6,7 @@ import { patient } from '../fixtures/records';
 
 const NOW = new Date('2026-12-28T20:30:00Z'); // 29 Dec, 2 am in India
 const therapy = (overrides: Partial<Therapy> = {}): Therapy => ({
-  id: 't1', date: 'Dec 29, 2026', procedure: 'Shirodhara', therapist: 'Anand', price: 'Rs. 1,500', status: 'Done', isBilled: false, ...overrides,
+  id: 't1', date: 'Dec 29, 2026', procedure: 'Shirodhara', therapist: 'Anand', price: 'Rs. 1,500', gstRate: 5, sacCode: '9993', status: 'Done', isBilled: false, ...overrides,
 });
 const care = (therapies: Therapy[] = []) => ({ vitals: [], diets: [], soapNotes: [], therapies });
 
@@ -49,7 +49,7 @@ describe('buildInvoice', () => {
 
 describe('therapyOptions', () => {
   it('offers therapies with a readable price', () =>
-    expect(therapyOptions(patient(), care([therapy()]))).toMatchObject([{ name: 'Shirodhara', rate: 1500, source: 'SCHEDULED_IPD', therapyId: 't1' }]));
+    expect(therapyOptions(patient(), care([therapy()]))).toMatchObject([{ name: 'Shirodhara', rate: 1500, gstRate: 5, sacCode: '9993', source: 'SCHEDULED_IPD', therapyId: 't1' }]));
   it('B11: skips therapies that are already on an invoice', () =>
     expect(therapyOptions(patient(), care([therapy({ isBilled: true })]))).toEqual([]));
   it('returns nothing for a patient without care', () => expect(therapyOptions(patient(), care())).toEqual([]));

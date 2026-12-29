@@ -53,6 +53,7 @@ describe('Panchakarma protocols', () => {
   });
   it('needs a patient and at least one day', () => {
     expect(() => createProtocol(input, undefined)).toThrow('patient');
+    expect(() => createProtocol({ ...input, therapyName: ' ' }, patient())).toThrow('which therapy');
     expect(createProtocol({ ...input, totalDays: '-3' }, patient()).totalDays).toBe(1);
   });
   it('B3: is listed for its own patient until completed', () => {

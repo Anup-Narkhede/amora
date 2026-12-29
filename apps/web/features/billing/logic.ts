@@ -85,6 +85,8 @@ export function therapyOptions(patient: Pick<Patient, 'id'>, care: CareRecord): 
       id: `ipd-therapy-${patient.id}-${therapy.id}`,
       name: therapy.procedure,
       rate: parsePrice(therapy.price),
+      gstRate: therapy.gstRate,
+      sacCode: therapy.sacCode,
       source: 'SCHEDULED_IPD',
       therapyId: therapy.id,
       meta: `${therapy.therapist} • ${therapy.date}`,

@@ -80,7 +80,7 @@ describe('inpatient care', () => {
     await client.post(`patients/${ekta}/admission`, { roomId: await roomId('101') });
     const { data: soup } = await client.post(`patients/${ekta}/diets`, { meal: 'Lunch', directives: 'Soup' });
     await client.post(`patients/${ekta}/diets`, { meal: 'Dinner', directives: 'Rice' });
-    await client.post(`patients/${ekta}/therapies`, { procedure: 'Nasya — ₹700 (45 Mins)', therapist: 'Anand' });
+    await client.post(`patients/${ekta}/therapies`, { treatmentId: '', procedure: 'Nasya', price: 700, therapist: 'Anand' });
     await client.post(`patients/${ekta}/soap-notes`, { note: 'Better' });
 
     await client.call('PATCH', `meal-orders/${soup.id}`, { status: 'Delivered' });
@@ -103,12 +103,32 @@ describe('inpatient care', () => {
   });
 });
 
+it('a therapy takes its price and GST from the price list, and keeps them', async () => {
+  const [{ client, patientId }, other] = [await demoHospital(), await demoHospital()];
+  const ekta = await patientId('Ekta Tyagi');
+  const spa = { treatmentName: 'Spa', category: 'Therapy', price: '1000', duration: '', description: '', gstRate: 18, sacCode: '9997' };
+  const { data: treatment } = await client.post('treatments', spa);
+  const add = (more: object) => client.post(`patients/${ekta}/therapies`, { treatmentId: treatment.id, therapist: 'Anand', ...more });
+  // A price sent along is ignored: the list decides.
+  expect((await add({ procedure: 'Cheap', price: 1 })).data).toMatchObject({ procedure: 'Spa', price: '1000', gstRate: 18 });
+  await client.call('DELETE', `treatments/${treatment.id}`);
+  const [option] = (await client.get(`patients/${ekta}/billable`)).data.options;
+  expect(option).toMatchObject({ name: 'Spa', rate: 1000, gstRate: 18, sacCode: '9997' });
+
+  expect((await add({ treatmentId: '', procedure: 'Vamana', price: 2500.5 })).data).toMatchObject({ procedure: 'Vamana', price: '2500.5', gstRate: 0 });
+  expect((await add({ treatmentId: '', procedure: ' ', price: 5 })).status).toBe(400);
+  expect((await add({ treatmentId: '', procedure: 'X', price: -5 })).status).toBe(400);
+  const theirs = (await other.client.get('treatments')).data[0].id;
+  expect((await add({ treatmentId: theirs })).status).toBe(404);
+});
+
 describe('billing', () => {
   it('B2, B4, B11: settles a discharge once and bills each therapy once', async () => {
     const { client, patientId, roomId } = await demoHospital();
     const ekta = await patientId('Ekta Tyagi');
     await client.post(`patients/${ekta}/admission`, { roomId: await roomId('101') });
-    const shirodhara = { procedure: 'Shirodhara — ₹1500 (45 Mins)', therapist: 'Anand' };
+    const treatment = (await client.get('treatments')).data.find((item: any) => item.treatmentName === 'Shirodhara');
+    const shirodhara = { treatmentId: treatment.id, therapist: 'Anand' };
     const { data: therapy } = await client.post(`patients/${ekta}/therapies`, shirodhara);
     await client.post(`patients/${ekta}/therapies`, shirodhara);
     await client.call('DELETE', `patients/${ekta}/admission`);

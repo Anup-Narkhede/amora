@@ -90,7 +90,7 @@ export const endpoints: Endpoint[] = [
   inpatient('GET', '/patients/{id}/care', 'Get the inpatient chart', replies.care),
   inpatient('POST', '/patients/{id}/vitals', 'Record vitals', replies.vitals, { body: ipd.vitalsInput, details: 'Leave a reading empty if it was not taken.' }),
   inpatient('POST', '/patients/{id}/diets', 'Order a meal', replies.diet, { body: ipd.dietInput }),
-  inpatient('POST', '/patients/{id}/therapies', 'Add a therapy', replies.therapy, { body: ipd.therapyInput, details: 'The price is read from the procedure, such as "Nasya — ₹700 (45 Mins)".' }),
+  inpatient('POST', '/patients/{id}/therapies', 'Add a therapy', replies.therapy, { body: ipd.therapyInput, details: 'The price and GST come from the price list, and stay with the therapy if the list changes later.' }),
   inpatient('POST', '/patients/{id}/soap-notes', 'Add a round note', replies.soapNote, { body: ipd.soapInput, details: 'Doctors only.' }),
   inpatient('GET', '/meal-orders', 'List meals for admitted patients', z.array(replies.mealOrder), {
     query: { date: { schema: isoDate, description: 'One day only. Leave out for all days.' } },

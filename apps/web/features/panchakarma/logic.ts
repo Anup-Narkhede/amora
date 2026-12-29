@@ -27,11 +27,12 @@ export interface ProtocolInput {
 
 export function createProtocol(input: ProtocolInput, patient: Patient | undefined): PanchakarmaSession {
   if (!patient) throw new AppError('Please select a patient before assigning a therapy protocol.');
+  if (!input.therapyName.trim()) throw new AppError('Say which therapy the course is for.');
   return {
     id: newId('pk'),
     patientId: patient.id,
     patientName: patient.fullName,
-    therapyName: input.therapyName,
+    therapyName: input.therapyName.trim(),
     stage: input.stage,
     therapistName: input.therapistName.trim() || 'Unassigned',
     startDate: input.startDate,

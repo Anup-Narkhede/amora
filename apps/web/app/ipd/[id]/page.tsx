@@ -19,6 +19,7 @@ import { can, isPhysicianOrAdmin } from '@/features/session/logic';
 import { useSession } from '@/features/session/useSession';
 import { therapistOptions } from '@/features/staff/logic';
 import { staffStore } from '@/features/staff/store';
+import { treatmentStore } from '@/features/treatments/store';
 import { useAction, useCollection, useQuery } from '@/lib/hooks';
 
 type Chart = { patient: Patient; care: CareRecord } | null;
@@ -38,10 +39,11 @@ export default function InpatientPage() {
     null
   );
   const { data: staff } = useCollection(session?.hospitalId ?? null, staffStore);
+  const { data: treatments, loading: treatmentsLoading } = useCollection(session?.hospitalId ?? null, treatmentStore);
   const { run, pending } = useAction();
   const [discharging, setDischarging] = useState(false);
 
-  if (!session || loading) return <PageLoading />;
+  if (!session || loading || treatmentsLoading) return <PageLoading />;
   if (!chart) {
     return (
       <Page>
@@ -89,7 +91,7 @@ export default function InpatientPage() {
         <TabsContent value="vitals"><VitalsTab patientId={patient.id} entries={care.vitals} canEdit={canEdit} /></TabsContent>
         <TabsContent value="meals"><MealsTab patientId={patient.id} entries={care.diets} canEdit={canEdit} /></TabsContent>
         <TabsContent value="therapies">
-          <TherapiesTab patientId={patient.id} entries={care.therapies} canEdit={canEdit} therapists={therapistOptions(staff)} />
+          <TherapiesTab patientId={patient.id} entries={care.therapies} canEdit={canEdit} therapists={therapistOptions(staff)} treatments={treatments} />
         </TabsContent>
         <TabsContent value="notes">
           <NotesTab patientId={patient.id} entries={care.soapNotes} canWrite={isPhysicianOrAdmin(session.user)} />

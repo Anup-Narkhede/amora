@@ -19,7 +19,7 @@ test('an insurance claim, from tagging the patient to money in the bank', async 
   // Treat, discharge and bill: the insurer pays 1,200 of 1,500.
   await admit(page, 'Ekta Tyagi', '101');
   await openIpd(page, 'Ekta Tyagi');
-  await addTherapy(page, 'Shirodhara — ₹1500 (45 Mins)');
+  await addTherapy(page, 'Shirodhara (₹1,500)');
   await discharge(page, 'Ekta Tyagi');
   await page.getByRole('button', { name: 'New invoice' }).click();
   await expect(dialog.getByLabel('Bill total')).toContainText('₹1,500');

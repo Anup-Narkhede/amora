@@ -270,7 +270,10 @@ model Therapy {
   patientId  String
   procedure  String
   therapist  String
+  /// Price and GST as they were when it was given.
   price      Decimal  @db.Decimal(12, 2)
+  gstRate    Decimal  @default(0) @db.Decimal(5, 2)
+  sacCode    String   @default("")
   status     String
   /// Set once billed, so it can't be billed twice.
   invoiceId  String?

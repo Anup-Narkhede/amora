@@ -5,7 +5,7 @@ test('B2, B4, B11: a discharge bill settles once and reaches Reports', async ({ 
   await registerPatient(page, 'Ramesh Patil');
   await admit(page, 'Ramesh Patil', '101');
   await openIpd(page, 'Ramesh Patil');
-  await addTherapy(page, 'Shirodhara — ₹1500 (45 Mins)');
+  await addTherapy(page, 'Shirodhara (₹1,500)');
   await discharge(page, 'Ramesh Patil');
 
   const due = page.locator('dl', { hasText: 'Discharge bills due' });
@@ -54,7 +54,7 @@ test('an invoice opened right after a discharge still picks that patient once th
   await signInToDashboard(page);
   await admit(page, 'Ekta Tyagi', '101');
   await openIpd(page, 'Ekta Tyagi');
-  await addTherapy(page, 'Shirodhara — ₹1500 (45 Mins)');
+  await addTherapy(page, 'Shirodhara (₹1,500)');
   // A slow connection: the patient list arrives after the form is open.
   await page.route('**/api/patients', async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 2000));

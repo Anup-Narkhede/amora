@@ -113,7 +113,8 @@ export const mealOrder = reply<MealOrder>()('MealOrder', 'A meal with the patien
   ...dietFields, patientId: text, patientName: text, roomInfo: text,
 });
 export const therapy = reply<Therapy>()('Therapy', 'A therapy given during a stay', {
-  id: text, date: displayDate, procedure: text, therapist: text, price: text.describe('Rupees, as text'), status: text, isBilled: z.boolean(),
+  id: text, date: displayDate, procedure: text, therapist: text, price: text.describe('Rupees, as text'),
+  gstRate: z.number().describe('GST percentage'), sacCode: text, status: text, isBilled: z.boolean(),
 });
 export const soapNote = reply<SoapNote>()('RoundNote', "A doctor's round note", { id: text, date: displayDate, note: text, physician: text });
 export const care = reply<CareRecord>()('CareRecord', 'Everything recorded during inpatient care', {

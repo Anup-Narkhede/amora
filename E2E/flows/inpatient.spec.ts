@@ -17,7 +17,7 @@ test('B3: an inpatient therapy reaches the therapist, and discharge frees the be
   await registerPatient(page, 'Ramesh Patil');
   await admit(page, 'Ramesh Patil', '101');
   await openIpd(page, 'Ramesh Patil');
-  await addTherapy(page, 'Shirodhara — ₹1500 (45 Mins)');
+  await addTherapy(page, 'Shirodhara (₹1,500)');
 
   await page.goto('/therapist');
   await expect(row(page, 'Ramesh Patil')).toContainText('Shirodhara');
@@ -86,4 +86,39 @@ test('vitals left blank are recorded as not measured, never guessed', async ({ p
   await page.getByLabel('Pulse (bpm)').fill('88');
   await page.getByRole('button', { name: 'Save vitals' }).click();
   await expect(row(page, '88 bpm')).toContainText('Not measured');
+});
+
+test('therapies come from the price list, with GST, or can be typed', async ({ page }) => {
+  await signInToDashboard(page);
+  await page.goto('/treatments');
+  await page.getByRole('button', { name: 'Add treatment' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Name').fill('Nasya Special');
+  await dialog.getByLabel('Price').fill('800');
+  await dialog.getByLabel('GST').selectOption('5');
+  await dialog.getByRole('button', { name: 'Add treatment' }).click();
+  await expect(row(page, 'Nasya Special')).toBeVisible();
+
+  await admit(page, 'Ekta Tyagi', '101');
+  await openIpd(page, 'Ekta Tyagi');
+  await addTherapy(page, 'Nasya Special (₹800 + 5% GST)');
+  await page.getByLabel('Procedure').selectOption('Something else');
+  await page.getByLabel('Name').fill('Vamana Karma');
+  await page.getByLabel('Price (₹)').fill('2000');
+  await page.getByRole('button', { name: 'Add therapy' }).click();
+  await expect(row(page, 'Vamana Karma')).toContainText('₹2,000');
+
+  await discharge(page, 'Ekta Tyagi');
+  await page.getByRole('button', { name: 'New invoice' }).click();
+  await expect(dialog.getByLabel('Bill total')).toContainText('₹2,840'); // 800 + 40 GST + 2,000
+
+  await page.goto('/panchakarma');
+  await page.getByRole('button', { name: 'Assign therapy' }).click();
+  const options = dialog.getByLabel('Therapy', { exact: true }).locator('option');
+  await expect(options.filter({ hasText: 'Nasya Special' })).toHaveCount(1);
+  await expect(options.filter({ hasText: 'Consultation' })).toHaveCount(0);
+  await dialog.getByLabel('Therapy', { exact: true }).selectOption('Something else');
+  await dialog.getByLabel('Therapy name').fill('Virechana Karma');
+  await dialog.getByRole('button', { name: 'Assign therapy' }).click();
+  await expect(row(page, 'Virechana Karma')).toBeVisible();
 });

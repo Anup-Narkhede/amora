@@ -17,6 +17,8 @@ import { can } from '@/features/session/logic';
 import { useSession } from '@/features/session/useSession';
 import { therapistOptions } from '@/features/staff/logic';
 import { staffStore } from '@/features/staff/store';
+import type { Treatment } from '@/features/treatments/logic';
+import { treatmentStore } from '@/features/treatments/store';
 import { todayLocal } from '@/lib/dates';
 import { useAction, useCollection, useForm } from '@/lib/hooks';
 
@@ -25,9 +27,8 @@ const STATUS: Record<PanchakarmaSession['status'], { label: string; tone: Tone }
   IN_PROGRESS: { label: 'In progress', tone: 'warning' },
   COMPLETED: { label: 'Completed', tone: 'success' },
 };
-const THERAPIES = [
-  'Abhyanga & Swedana', 'Shirodhara', 'Vamana Karma', 'Virechana Karma', 'Basti Therapy (Matra/Niruha)', 'Nasya Karma', 'Raktamokshana',
-];
+/** Courses are of therapies. Consultations and medicines are on the price list too. */
+const NOT_THERAPIES = ['Consultation', 'Pharmacy'];
 const STAGES = ['Purvakarma (Preparatory)', 'Pradhanakarma (Main Procedure)', 'Paschatkarma (Post-Care / Samsarjana)'];
 
 export default function PanchakarmaPage() {
@@ -35,6 +36,7 @@ export default function PanchakarmaPage() {
   const hospitalId = session?.hospitalId ?? null;
   const { data: patients, loading: patientsLoading } = useCollection(hospitalId, patientStore);
   const { data: staff } = useCollection(hospitalId, staffStore);
+  const { data: treatments, loading: treatmentsLoading } = useCollection(hospitalId, treatmentStore);
   const { data: protocols, loading, error } = useCollection(hospitalId, panchakarmaStore);
   const { run, pending } = useAction();
   const [assigning, setAssigning] = useState(false);
@@ -45,7 +47,7 @@ export default function PanchakarmaPage() {
     <Page>
       <PageHeader title="Panchakarma" description="Therapy courses and their progress">
         {canEdit && (
-          <Button disabled={patientsLoading} onClick={() => setAssigning(true)}><Plus /> Assign therapy</Button>
+          <Button disabled={patientsLoading || treatmentsLoading} onClick={() => setAssigning(true)}><Plus /> Assign therapy</Button>
         )}
       </PageHeader>
       <Section title={`Therapy courses (${protocols.length})`}>
@@ -110,21 +112,29 @@ export default function PanchakarmaPage() {
         />
       </Section>
       {assigning && (
-        <AssignDialog patients={patients} therapists={therapistOptions(staff)} onClose={() => setAssigning(false)} />
+        <AssignDialog
+          patients={patients}
+          therapists={therapistOptions(staff)}
+          treatments={treatments.filter((item) => !NOT_THERAPIES.includes(item.category))}
+          onClose={() => setAssigning(false)}
+        />
       )}
     </Page>
   );
 }
 
-function AssignDialog({ patients, therapists, onClose }: {
+function AssignDialog({ patients, therapists, treatments, onClose }: {
   patients: Patient[];
   therapists: string[];
+  treatments: Treatment[];
   onClose: () => void;
 }) {
   const { save } = useAction();
+  const [treatmentId, setTreatmentId] = useState(treatments[0]?.id ?? '');
+  const treatment = treatments.find((item) => item.id === treatmentId);
   const { values, bind } = useForm({
     patientId: patients[0]?.id ?? '',
-    therapyName: THERAPIES[0],
+    therapyName: '',
     stage: STAGES[0],
     therapistName: therapists[0],
     startDate: todayLocal(),
@@ -139,15 +149,21 @@ function AssignDialog({ patients, therapists, onClose }: {
       onClose={onClose}
       onSubmit={() =>
         save(
-          () => panchakarmaStore.create(values),
+          () => panchakarmaStore.create({ ...values, therapyName: treatment?.treatmentName ?? values.therapyName }),
           (item) => `${item.therapyName} assigned to ${item.patientName} for ${item.totalDays} days.`
         )
       }
     >
       <PatientSelect patients={patients} {...bind('patientId')} />
       <div className="grid gap-4 sm:grid-cols-2">
-        <SelectField label="Therapy" options={THERAPIES} {...bind('therapyName')} />
+        <SelectField
+          label="Therapy"
+          options={[...treatments.map((item) => ({ value: item.id, label: item.treatmentName })), { value: '', label: 'Something else' }]}
+          value={treatment?.id ?? ''}
+          onChange={setTreatmentId}
+        />
         <SelectField label="Stage" options={STAGES} {...bind('stage')} />
+        {!treatment && <TextField label="Therapy name" required className="sm:col-span-2" {...bind('therapyName')} />}
         <TextField label="Start date" type="date" required {...bind('startDate')} />
         <TextField label="Number of days" type="number" min={1} max={90} required {...bind('totalDays')} />
       </div>

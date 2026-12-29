@@ -22,6 +22,8 @@ export interface Therapy {
   procedure: string;
   therapist: string;
   price: string;
+  gstRate: number;
+  sacCode: string;
   status: string;
   /** On an invoice already, so it must not be billed again. */
   isBilled: boolean;

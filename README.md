@@ -80,6 +80,11 @@ Postman, is at `/api/openapi`. Once online, only doctors and administrators can 
 It's generated from the rules the API checks. After adding a route, describe it in
 `lib/server/openapi/endpoints.ts` and its reply in `replies.ts`, or the API tests fail.
 
+## Treatments are the one price list
+
+Appointments, inpatient therapies, Panchakarma courses and invoices all use **Treatments**. A therapy given to a
+patient keeps the price and GST it had that day. "Something else" covers what isn't on the list.
+
 ## How appointments work
 
 - **Any time:** a start time and minutes. The minutes come from the treatment and can be changed. A booking

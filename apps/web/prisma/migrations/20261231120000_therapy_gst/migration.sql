@@ -1,0 +1,4 @@
+-- AlterTable
+ALTER TABLE "Therapy" ADD COLUMN     "gstRate" DECIMAL(5,2) NOT NULL DEFAULT 0,
+ADD COLUMN     "sacCode" TEXT NOT NULL DEFAULT '';
+

@@ -1,7 +1,6 @@
 import { formatDate, formatTime } from '@/lib/dates';
 import { AppError } from '@/lib/errors';
 import { newId } from '@/lib/ids';
-import { parsePrice } from '@/lib/money';
 import type { Diet, SoapNote, Therapy, Vitals } from './types';
 
 export const DIET_STATUSES = ['Ordered for Kitchen', 'In Preparation', 'Delivered'] as const;
@@ -38,21 +37,23 @@ export function createDiet(meal: string, directives: string, now: Date = new Dat
   return { id: newId('diet'), date: formatDate(now), meal, directives: directives.trim(), status: DIET_STATUSES[0] };
 }
 
-/** "Shirodhara — ₹1500 (45 Mins)" → { name: "Shirodhara", price: 1500 } */
-export function parseProcedure(label: string): { name: string; price: number } {
-  const [name, details = ''] = label.split('—');
-  return { name: name.trim(), price: parsePrice(details.split('₹')[1]) };
-}
-
-export function createTherapy(procedureLabel: string, therapist: string, now: Date = new Date()): Therapy {
-  const { name, price } = parseProcedure(procedureLabel);
-  if (!name) throw new AppError('Please select a procedure.');
+/** A therapy as given, with its price at that time. Later changes to the price list don't alter it. */
+export function createTherapy(
+  given: { name: string; price: number; gstRate: number; sacCode: string },
+  therapist: string,
+  now: Date = new Date()
+): Therapy {
+  const procedure = given.name.trim();
+  if (!procedure) throw new AppError('Say which therapy was given.');
+  if (!Number.isFinite(given.price) || given.price < 0) throw new AppError('The price must be zero or more.');
   return {
     id: newId('therapy'),
     date: formatDate(now),
-    procedure: name,
+    procedure,
     therapist,
-    price: String(price),
+    price: String(given.price),
+    gstRate: given.gstRate,
+    sacCode: given.sacCode,
     status: 'Completed / Rendered',
     isBilled: false,
   };

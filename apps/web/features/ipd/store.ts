@@ -11,7 +11,7 @@ export const careStore = {
     request<Vitals>('POST', forPatient(patientId, 'vitals'), input),
   addDiet: (patientId: string, input: Pick<Diet, 'meal' | 'directives'>) =>
     request<Diet>('POST', forPatient(patientId, 'diets'), input),
-  addTherapy: (patientId: string, input: Pick<Therapy, 'procedure' | 'therapist'>) =>
+  addTherapy: (patientId: string, input: { treatmentId: string; procedure: string; price: number; therapist: string }) =>
     request<Therapy>('POST', forPatient(patientId, 'therapies'), input),
   addSoapNote: (patientId: string, input: Pick<SoapNote, 'note'>) =>
     request<SoapNote>('POST', forPatient(patientId, 'soap-notes'), input),
