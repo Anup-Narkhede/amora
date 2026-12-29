@@ -6,6 +6,7 @@ import { CheckboxField, SelectField, TextField } from '@/components/app/fields';
 import { FormDialog } from '@/components/app/form-dialog';
 import { PrintDetails, PrintDocument, PrintSection, PrintTable } from '@/components/print/print';
 import { Button } from '@/components/ui/button';
+import { chargeLabel } from '@/features/menus/logic';
 import { MEAL_STOPPED } from '@/features/ipd/logic';
 import { isPendingSettlement } from '@/features/patients/logic';
 import type { Patient } from '@/features/patients/types';
@@ -61,10 +62,11 @@ export function InvoiceDialog({ hospitalId, patients, onClose, print }: {
   }));
 
   const therapies = billable.options.filter((option) => option.source === 'SCHEDULED_IPD');
+  const chargedMeals = billable.options.filter((option) => option.source === 'CHARGED_MEAL');
   const meals = billable.options.filter((option) => option.source === 'DIET_LOG');
   // Until the user changes it, everything from the stay is on the bill.
   const [chosenIds, setChosenIds] = useState<string[] | null>(null);
-  const selectedIds = chosenIds ?? therapies.map((option) => option.id);
+  const selectedIds = chosenIds ?? [...therapies, ...chargedMeals].map((option) => option.id);
   const [customName, setCustomName] = useState('');
   const [customAmount, setCustomAmount] = useState('');
   const [customGst, setCustomGst] = useState('0');
@@ -72,9 +74,9 @@ export function InvoiceDialog({ hospitalId, patients, onClose, print }: {
   const [paymentMode, setPaymentMode] = useState(PAYMENT_MODES[0]);
   const [insurancePart, setInsurancePart] = useState('');
 
-  const items: LineItem[] = [...therapies, ...meals, ...services]
+  const items: LineItem[] = [...therapies, ...chargedMeals, ...meals, ...services]
     .filter((option) => selectedIds.includes(option.id))
-    .map(({ name, rate, therapyId, gstRate, sacCode }) => ({ description: name, amount: rate, therapyId, gstRate, sacCode }));
+    .map(({ name, rate, therapyId, mealId, gstRate, sacCode }) => ({ description: name, amount: rate, therapyId, mealId, gstRate, sacCode }));
   if (customName.trim() && Number(customAmount) > 0) {
     items.push({ description: customName.trim(), amount: Number(customAmount), gstRate: Number(customGst) });
   }
@@ -157,7 +159,8 @@ export function InvoiceDialog({ hospitalId, patients, onClose, print }: {
       </div>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {group('From this stay', therapies)}
-      {group('Meals', meals)}
+      {group('Meals charged separately', chargedMeals)}
+      {group('Meals included in the stay', meals)}
       {group('Price list', services)}
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-[1fr_9rem_9rem]">
         <TextField label="Another charge" className="col-span-2 sm:col-span-1" placeholder="e.g. Room, 3 days" value={customName} onChange={setCustomName} />
@@ -285,7 +288,7 @@ function CareSummaryPrint({ patient, billable: { care }, bill }: {
       )}
       {meals.length > 0 && (
         <PrintSection title="Meals">
-          <PrintTable headers={['Date', 'Meal', 'Details']} rows={meals.map((entry) => [entry.date, entry.meal, entry.directives])} />
+          <PrintTable headers={['Date', 'Meal', 'Details', 'Charge']} rows={meals.map((entry) => [entry.date, entry.meal, entry.directives, chargeLabel(entry)])} />
         </PrintSection>
       )}
       <PrintSection title="Bill so far (not a receipt)">

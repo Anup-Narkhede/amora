@@ -5,6 +5,8 @@ export interface LineItem {
   amount: number;
   /** The inpatient therapy this bills, if any. */
   therapyId?: string;
+  /** The separately charged meal this bills, if any. */
+  mealId?: string;
   /** GST percentage. Zero for exempt healthcare. */
   gstRate?: number;
   sacCode?: string;
@@ -49,8 +51,9 @@ export interface TherapyOption {
   rate: number;
   gstRate?: number;
   sacCode?: string;
-  source: 'CATALOG' | 'SCHEDULED_IPD' | 'DIET_LOG';
+  source: 'CATALOG' | 'SCHEDULED_IPD' | 'CHARGED_MEAL' | 'DIET_LOG';
   therapyId?: string;
+  mealId?: string;
   meta?: string;
 }
 

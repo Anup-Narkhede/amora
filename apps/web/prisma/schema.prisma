@@ -266,12 +266,19 @@ model Diet {
   mealTimeId String?
   dishId     String?
   status     String
+  /// Zero when it's included in the stay. As it was when ordered.
+  price      Decimal  @default(0) @db.Decimal(12, 2)
+  gstRate    Decimal  @default(0) @db.Decimal(5, 2)
+  sacCode    String   @default("")
+  /// Set once billed, so it can't be billed twice.
+  invoiceId  String?
   createdAt  DateTime @default(now())
 
   hospital Hospital  @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
   patient  Patient   @relation(fields: [patientId], references: [id], onDelete: Cascade)
   mealTime MealTime? @relation(fields: [mealTimeId], references: [id], onDelete: SetNull)
   dish     Dish?     @relation(fields: [dishId], references: [id], onDelete: SetNull)
+  invoice  Invoice?  @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
 
   @@index([patientId, createdAt])
   @@index([hospitalId, servedOn])
@@ -299,6 +306,11 @@ model Dish {
   tags        String   @default("")
   allergens   String   @default("")
   isAvailable Boolean  @default(true)
+  /// Charged separately, at the price below. Otherwise it's included in the stay.
+  isCharged   Boolean  @default(false)
+  price       Decimal  @default(0) @db.Decimal(12, 2)
+  gstRate     Decimal  @default(0) @db.Decimal(5, 2)
+  sacCode     String   @default("")
   createdAt   DateTime @default(now())
 
   hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
@@ -488,6 +500,7 @@ model Invoice {
   patient   Patient?      @relation(fields: [patientId], references: [id], onDelete: SetNull)
   items     InvoiceItem[]
   therapies Therapy[]
+  diets     Diet[]
   claim     Claim?
 
   @@unique([hospitalId, invoiceNo])

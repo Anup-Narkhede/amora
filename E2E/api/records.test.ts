@@ -145,8 +145,9 @@ describe('billing', () => {
     const { data: left } = await client.get(`patients/${ekta}/billable`);
     expect(left.options).toMatchObject([{ name: 'Shirodhara' }]);
     expect(left.options[0].therapyId).not.toBe(therapy.id);
-    expect((await client.post('invoices', input)).data.settled).toBe(false);
-    expect((await client.get('invoices')).data).toHaveLength(4);
+    // The same therapy can't go on a second invoice, even if someone else had the form open.
+    expect((await client.post('invoices', input)).status).toBe(409);
+    expect((await client.get('invoices')).data).toHaveLength(3);
   });
   it('saves nothing when part of a request fails', async () => {
     const { client, hospitalId } = await demoHospital();

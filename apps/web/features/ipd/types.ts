@@ -17,6 +17,13 @@ export interface Diet {
   /** The dish's tags and allergens when it was ordered. */
   details: string;
   note: string;
+  /** The day it's for, as YYYY-MM-DD. */
+  servedOn: string;
+  /** Zero when it's included in the stay. */
+  price: number;
+  gstRate: number;
+  sacCode: string;
+  isBilled: boolean;
   status: string;
 }
 
@@ -53,6 +60,8 @@ export interface MealOrderInput {
   /** Empty when `directives` says what to prepare. */
   dishId: string;
   directives: string;
+  /** For what was typed. A dish has its own. */
+  price: number;
   note: string;
   date: string;
   /** Patients who may get a second order for this meal. */

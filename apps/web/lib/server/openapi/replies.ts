@@ -115,6 +115,7 @@ export const vitals = reply<Vitals>()('Vitals', 'Readings taken on the ward. A b
 const dietFields = {
   id: text, date: displayDate, meal: text, directives: text.describe('The dish, or what was typed'),
   details: text.describe("The dish's tags and allergens"), note: text, status: text,
+  servedOn: date, price: money.describe("Rupees. Zero when it's included in the stay"), gstRate: z.number(), sacCode: text, isBilled: z.boolean(),
 };
 export const diet = reply<Diet>()('Meal', 'A meal ordered from the kitchen', dietFields);
 export const mealOrder = reply<MealOrder>()('MealOrder', 'A meal with the patient it is for', {
@@ -123,6 +124,7 @@ export const mealOrder = reply<MealOrder>()('MealOrder', 'A meal with the patien
 export const mealTime = reply<MealTime>()('MealTime', 'When a meal is served', { id: text, name: text });
 export const dish = reply<Dish>()('Dish', 'A dish on the menu', {
   id: text, name: text, mealTimeIds: z.array(text).describe('Empty when it suits any'), tags: text, allergens: text, isAvailable: z.boolean(),
+  isCharged: z.boolean().describe('Charged separately, instead of included in the stay'), price: money, gstRate: z.number(), sacCode: text,
 });
 export const therapy = reply<Therapy>()('Therapy', 'A therapy given during a stay', {
   id: text, date: displayDate, procedure: text, therapist: text, price: text.describe('Rupees, as text'),
@@ -202,7 +204,7 @@ export const billable = reply<BillableCare>()('BillableCare', 'What can be bille
   care,
   options: z.array(
     z.strictObject({
-      id: text, name: text, rate: money, source: z.enum(['CATALOG', 'SCHEDULED_IPD', 'DIET_LOG']), therapyId: text.optional(), meta: text.optional(),
+      id: text, name: text, rate: money, source: z.enum(['CATALOG', 'SCHEDULED_IPD', 'CHARGED_MEAL', 'DIET_LOG']), therapyId: text.optional(), mealId: text.optional(), meta: text.optional(),
       gstRate: z.number().optional(), sacCode: text.optional(),
     })
   ),

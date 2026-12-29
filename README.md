@@ -109,7 +109,9 @@ The rule is `findClashes` in `features/appointments/logic.ts`, used by both the 
   have no allergy record yet.
 - A discharge marks undelivered meals from that day on as stopped. They stay visible, but off the printed list
   and the bill.
-- Meals are on the bill at no charge.
+- **Charge:** each dish is included in the stay, or charged separately at its own price and GST. An order keeps
+  the price it had. Charged meals are ticked on the bill already, and each can be billed once. Mark meals as
+  delivered before a discharge: undelivered ones are stopped and not billed.
 
 ## How insurance claims work
 

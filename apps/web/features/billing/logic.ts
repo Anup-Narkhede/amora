@@ -1,14 +1,12 @@
 import { todayLocal } from '@/lib/dates';
 import { AppError } from '@/lib/errors';
+import { GST_RATES } from '@/lib/gstRates';
 import { newId, nextNumber } from '@/lib/ids';
 import { parsePrice } from '@/lib/money';
 import { MEAL_STOPPED } from '../ipd/logic';
 import type { CareRecord } from '../ipd/types';
 import type { Patient } from '../patients/types';
 import type { Invoice, LineItem, PricedItem, TherapyOption } from './types';
-
-/** GST rates in use. Most hospital treatment is exempt. */
-export const GST_RATES = [0, 5, 12, 18, 28, 40];
 
 const roundPaise = (amount: number) => Math.round((amount + Number.EPSILON) * 100) / 100;
 
@@ -78,8 +76,14 @@ export function buildInvoice(input: InvoiceInput, existing: Pick<Invoice, 'invoi
   };
 }
 
-/** What can be billed from a patient's stay: therapies not yet on an invoice, and meals. */
-export function therapyOptions(patient: Pick<Patient, 'id'>, care: CareRecord): TherapyOption[] {
+/** Bills call every meal this, so reports can count them together. */
+export const MEAL_PREFIX = 'Meal: ';
+
+/**
+ * What can be billed from a patient's stay: therapies and separately charged meals not yet on an invoice,
+ * and the meals included in the stay. Stopped meals, and charged meals for a later day, are left out.
+ */
+export function therapyOptions(patient: Pick<Patient, 'id'>, care: CareRecord, today: string = todayLocal()): TherapyOption[] {
   const therapies: TherapyOption[] = care.therapies
     .filter((therapy) => !therapy.isBilled)
     .map((therapy) => ({
@@ -92,14 +96,29 @@ export function therapyOptions(patient: Pick<Patient, 'id'>, care: CareRecord): 
       therapyId: therapy.id,
       meta: `${therapy.therapist} • ${therapy.date}`,
     }));
-  const meals: TherapyOption[] = care.diets.filter((diet) => diet.status !== MEAL_STOPPED).map((diet) => ({
-    id: `ipd-diet-${patient.id}-${diet.id}`,
-    name: `Food / Diet: ${diet.meal} (${diet.directives})`,
-    rate: 0,
-    source: 'DIET_LOG',
-    meta: `${diet.status} • ${diet.date}`,
-  }));
-  return [...therapies, ...meals];
+  const served = care.diets.filter((diet) => diet.status !== MEAL_STOPPED);
+  const charged: TherapyOption[] = served
+    .filter((diet) => diet.price > 0 && !diet.isBilled && diet.servedOn <= today)
+    .map((diet) => ({
+      id: `ipd-meal-${patient.id}-${diet.id}`,
+      name: `${MEAL_PREFIX}${diet.directives}, ${diet.meal}, ${diet.date}`,
+      rate: diet.price,
+      gstRate: diet.gstRate,
+      sacCode: diet.sacCode,
+      source: 'CHARGED_MEAL',
+      mealId: diet.id,
+      meta: diet.status,
+    }));
+  const included: TherapyOption[] = served
+    .filter((diet) => diet.price === 0)
+    .map((diet) => ({
+      id: `ipd-diet-${patient.id}-${diet.id}`,
+      name: `Food / Diet: ${diet.meal} (${diet.directives})`,
+      rate: 0,
+      source: 'DIET_LOG',
+      meta: `${diet.status} • ${diet.date}`,
+    }));
+  return [...therapies, ...charged, ...included];
 }
 
 /** Invoices dated from one day to another, both included. An empty end is open. */

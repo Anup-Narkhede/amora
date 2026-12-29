@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { formatDate, formatTime, todayLocal } from '@/lib/dates';
 import { AppError, notFound } from '@/lib/errors';
 import { newId } from '@/lib/ids';
-import { newestFirst, toDbDate, type Db } from '@/lib/server/db';
+import { fromDbDate, newestFirst, toDbDate, type Db } from '@/lib/server/db';
 import { isoDate, text } from '@/lib/server/fields';
 import { getDish, listMealTimes } from '../menus/server';
 import { isHospitalized } from '../patients/logic';
@@ -19,8 +19,12 @@ const toVitals = ({ id, bp, temp, pulse, spo2, nurse, createdAt }: VitalsRow): V
   id, bp, temp, pulse, spo2, nurse,
   date: `${formatDate(createdAt)} ${formatTime(createdAt)}`,
 });
-const toDiet = ({ id, meal, directives, details, note, status, servedOn }: DietRow): Diet => ({
-  id, meal, directives, details, note, status,
+const toDiet = ({ id, meal, directives, details, note, status, servedOn, price, gstRate, sacCode, invoiceId }: DietRow): Diet => ({
+  id, meal, directives, details, note, status, sacCode,
+  servedOn: fromDbDate(servedOn),
+  price: price.toNumber(),
+  gstRate: gstRate.toNumber(),
+  isBilled: invoiceId !== null,
   date: formatDate(servedOn),
 });
 const toTherapy = ({ id, procedure, therapist, price, gstRate, sacCode, status, invoiceId, createdAt }: TherapyRow): Therapy => ({
@@ -61,6 +65,7 @@ export const mealOrderInput = z.strictObject({
   mealTimeId: text,
   dishId: text.describe('Empty when directives says what to prepare'),
   directives: text.default(''),
+  price: z.number().default(0).describe('Rupees, for what was typed. A dish has its own price.'),
   note: text.default(''),
   date: isoDate,
   acceptedPatientIds: z.array(text).max(200).default([]).describe('Patients who may get a second order for the same meal'),

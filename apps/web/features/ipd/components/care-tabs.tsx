@@ -14,7 +14,7 @@ import { AppError, errorMessage } from '@/lib/errors';
 import { useAction, useForm } from '@/lib/hooks';
 import { formatRupees } from '@/lib/money';
 import type { Treatment } from '../../treatments/logic';
-import { dishDetails, suits, type Dish, type MealTime } from '../../menus/logic';
+import { chargeLabel, dishDetails, INCLUDED, suits, type Dish, type MealTime } from '../../menus/logic';
 import { MEAL_STOPPED } from '../logic';
 import { careStore, mealOrderStore } from '../store';
 import { MealContent } from './meal-content';
@@ -109,7 +109,7 @@ export function MealsTab({ patientId, entries, canEdit, isAdmitted, mealTimes, d
 }) {
   const { save } = useAction();
   const [pending, setPending] = useState(false);
-  const { values, setValues, bind } = useForm({ mealTimeId: '', dishId: '', directives: '', note: '', date: todayLocal() });
+  const { values, setValues, bind } = useForm({ mealTimeId: '', dishId: '', directives: '', charge: 'INCLUDED', price: '', note: '', date: todayLocal() });
   const [duplicates, setDuplicates] = useState<DuplicateMeal[]>([]);
   const mealTime = mealTimes.find((time) => time.id === values.mealTimeId) ?? mealTimes[0];
   const suitable = dishes.filter((dish) => dish.isAvailable && mealTime && suits(dish, mealTime.id));
@@ -119,9 +119,11 @@ export function MealsTab({ patientId, entries, canEdit, isAdmitted, mealTimes, d
     if (!mealTime) return;
     setPending(true);
     try {
-      const input = { ...values, patientIds: [patientId], mealTimeId: mealTime.id, dishId: dish?.id ?? '', acceptedPatientIds };
+      const { charge, ...entries } = values;
+      const price = !dish && charge === 'CHARGED' ? Number(values.price) : 0;
+      const input = { ...entries, price, patientIds: [patientId], mealTimeId: mealTime.id, dishId: dish?.id ?? '', acceptedPatientIds };
       await save(() => mealOrderStore.create(input), 'Meal sent to the kitchen.');
-      setValues((current) => ({ ...current, directives: '', note: '' }));
+      setValues((current) => ({ ...current, directives: '', price: '', note: '' }));
     } catch (error) {
       if (error instanceof AppError && error.data.duplicates) setDuplicates(error.data.duplicates as DuplicateMeal[]);
       else toast.error(errorMessage(error));
@@ -144,12 +146,22 @@ export function MealsTab({ patientId, entries, canEdit, isAdmitted, mealTimes, d
             <TextField label="Date" type="date" required min={todayLocal()} {...bind('date')} />
             <SelectField
               label="Dish"
-              hint={dish ? dishDetails(dish) : undefined}
+              hint={dish ? [dishDetails(dish), dish.isCharged ? `Charged separately: ${chargeLabel(dish)}` : INCLUDED].filter(Boolean).join('. ') : undefined}
               options={[...suitable.map((item) => ({ value: item.id, label: item.name })), { value: '', label: 'Something else' }]}
               {...bind('dishId')}
               value={dish?.id ?? ''}
             />
-            {!dish && <TextAreaField label="Instructions" required rows={3} placeholder="e.g. Mung Yusha with Laja Manda" {...bind('directives')} />}
+            {!dish && (
+              <>
+                <TextAreaField label="Instructions" required rows={3} placeholder="e.g. Mung Yusha with Laja Manda" {...bind('directives')} />
+                <SelectField
+                  label="Charge"
+                  options={[{ value: 'INCLUDED', label: 'Included in the stay' }, { value: 'CHARGED', label: 'Charged separately' }]}
+                  {...bind('charge')}
+                />
+                {values.charge === 'CHARGED' && <TextField label="Price (₹)" type="number" min={0.01} step="0.01" required {...bind('price')} />}
+              </>
+            )}
             <TextField label="Note for the kitchen" placeholder="e.g. Half portion" {...bind('note')} />
           </>
         }
@@ -159,6 +171,7 @@ export function MealsTab({ patientId, entries, canEdit, isAdmitted, mealTimes, d
           { header: 'Meal', primary: true, cell: (entry) => entry.meal },
           { header: 'What', cell: (entry) => <MealContent meal={entry} /> },
           { header: 'Date', cell: (entry) => <span className="whitespace-nowrap tabular-nums">{entry.date}</span> },
+          { header: 'Charge', cell: (entry) => `${chargeLabel(entry)}${entry.price > 0 && entry.isBilled ? ', billed' : ''}` },
           {
             header: 'Status',
             cell: (entry) => <StatusBadge tone={entry.status === 'Delivered' ? 'success' : entry.status === MEAL_STOPPED ? 'neutral' : 'info'}>{entry.status}</StatusBadge>,

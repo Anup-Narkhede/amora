@@ -38,7 +38,7 @@ export function createVitals(
 
 /** A meal for one patient on one day, from the menu or typed. */
 export function createDiet(
-  order: { mealTime: MealTime; dish?: Dish; directives: string; note: string; date: string },
+  order: { mealTime: MealTime; dish?: Dish; directives: string; price?: number; note: string; date: string },
   today: string
 ) {
   const { mealTime, dish, date } = order;
@@ -47,6 +47,8 @@ export function createDiet(
   if (dish && !suits(dish, mealTime.id)) throw new AppError(`${dish.name} isn't served at ${mealTime.name}.`);
   const directives = dish?.name ?? order.directives.trim();
   if (!directives) throw new AppError('Choose a dish, or type what to prepare.');
+  const price = dish?.price ?? order.price ?? 0;
+  if (!Number.isFinite(price) || price < 0) throw new AppError('The price must be zero or more.');
   return {
     id: newId('diet'),
     meal: mealTime.name,
@@ -55,6 +57,9 @@ export function createDiet(
     directives,
     details: dish ? dishDetails(dish) : '',
     note: order.note.trim(),
+    price,
+    gstRate: dish?.gstRate ?? 0,
+    sacCode: dish?.sacCode ?? '',
     status: DIET_STATUSES[0] as string,
     servedOn: date,
   };

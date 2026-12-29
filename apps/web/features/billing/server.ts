@@ -76,14 +76,14 @@ export async function getBillableCare(db: Db, hospitalId: string, patientId: str
 export const invoiceInput = z.object({
   patientId: text.optional(),
   patientName: text,
-  items: z.array(z.object({ description: text, amount: z.number().min(0), therapyId: text.optional(), gstRate: z.number().optional(), sacCode: text.optional() })).max(200),
+  items: z.array(z.object({ description: text, amount: z.number().min(0), therapyId: text.optional(), mealId: text.optional(), gstRate: z.number().optional(), sacCode: text.optional() })).max(200),
   discount: z.number().min(0).optional().describe('Rupees taken off before GST'),
   insuranceAmount: z.number().optional(),
   paymentMode: text,
 });
 
 /**
- * Saves the invoice, marks the therapies on it as billed, and settles the patient's discharge bill
+ * Saves the invoice, marks the therapies and meals on it as billed, and settles the patient's discharge bill
  * if one was due.
  */
 export async function addInvoice(
@@ -99,21 +99,27 @@ export async function addInvoice(
     existing
   );
   if (invoice.insuranceAmount > 0 && !patient) throw new AppError('Choose a registered patient to claim from insurance.');
+  // Someone else may have billed them since this form was opened.
+  const therapyIds = items.flatMap((item) => item.therapyId ?? []);
+  const mealIds = items.flatMap((item) => item.mealId ?? []);
+  const unbilled = (ids: string[]) => ({ patientId: patient?.id ?? '', invoiceId: null, id: { in: ids } });
+  const [therapies, meals] = [await db.therapy.count({ where: unbilled(therapyIds) }), await db.diet.count({ where: unbilled(mealIds) })];
+  if (therapies !== therapyIds.length || meals !== mealIds.length) {
+    throw new AppError('Something on this bill is already on another invoice. Close this form and open it again.', 409);
+  }
   const row = await db.invoice.create({
     data: {
       ...invoice,
       hospitalId,
       date: toDbDate(date),
-      items: { create: items.map(({ therapyId: _therapy, ...item }, position) => ({ ...item, position })) },
+      items: { create: items.map(({ therapyId: _therapy, mealId: _meal, ...item }, position) => ({ ...item, position })) },
     },
     include: withItems,
   });
   if (!patient) return { invoice: toInvoice(row), settled: false };
 
-  await db.therapy.updateMany({
-    where: { patientId: patient.id, invoiceId: null, id: { in: items.flatMap((item) => item.therapyId ?? []) } },
-    data: { invoiceId: row.id },
-  });
+  await db.therapy.updateMany({ where: unbilled(therapyIds), data: { invoiceId: row.id } });
+  await db.diet.updateMany({ where: unbilled(mealIds), data: { invoiceId: row.id } });
   if (invoice.insuranceAmount > 0) {
     await claimForInvoice(db, actor, {
       patientId: patient.id,

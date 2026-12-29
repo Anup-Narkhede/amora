@@ -1,6 +1,6 @@
 import { AppError } from '@/lib/errors';
 import { newId } from '@/lib/ids';
-import { GST_RATES } from '../billing/logic';
+import { GST_RATES } from '@/lib/gstRates';
 
 /** Where a treatment can be given. The user sets it; it's never guessed from the name. */
 export const GIVEN_IN = ['NOT_SET', 'THERAPY_ROOM', 'PATIENT_ROOM', 'EITHER', 'NO_ROOM'] as const;

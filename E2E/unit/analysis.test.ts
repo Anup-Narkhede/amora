@@ -80,6 +80,8 @@ describe('income split', () => {
   });
   it('puts an invoice without priced items under Other', () =>
     expect(incomeByService([invoice('2026-04-01', 50, [{ description: 'Meal', amount: 0 }])])).toMatchObject([{ name: 'Other', amount: 50 }]));
+  it('counts every meal together', () =>
+    expect(incomeByService([invoice('2026-04-01', 300, [{ description: 'Meal: Thali, Lunch, Dec 1', amount: 100 }, { description: 'Meal: Soup, Dinner, Dec 1', amount: 200 }])])).toMatchObject([{ name: 'Meals', amount: 300 }]));
   it('groups small services, with Other last', () => {
     const shares = [{ name: 'A', amount: 10, percent: 0 }, { name: 'B', amount: 30, percent: 0 }, { name: 'C', amount: 60, percent: 0 }];
     expect(groupOthers(shares, ['A'])).toEqual([{ name: 'A', amount: 10, percent: 10 }, { name: 'Other', amount: 90, percent: 90 }]);

@@ -164,7 +164,7 @@ export const DEMO_DISHES = [
   { name: 'Mung Yusha', meals: [2, 3], tags: 'Light, no salt', allergens: '' },
   { name: 'Laja Manda', meals: [0, 2], tags: 'Light, soft', allergens: '' },
   { name: 'Khichdi with ghee', meals: [1, 3], tags: 'Warm, mild', allergens: 'milk' },
-  { name: 'Buttermilk (Takra)', meals: [], tags: '', allergens: 'milk' },
+  { name: 'Buttermilk (Takra)', meals: [], tags: '', allergens: 'milk', isCharged: true, price: 40 },
 ];
 
 export const DEMO_INVENTORY: Omit<InventoryItem, 'id'>[] = [

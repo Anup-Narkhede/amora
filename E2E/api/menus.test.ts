@@ -164,3 +164,38 @@ it('a new hospital starts with meal times and no dishes', async () => {
   expect((await admin.get('dishes')).data).toEqual([]);
   await prisma.hospital.delete({ where: { id: data.id } });
 });
+
+describe('charging for meals', () => {
+  it('follows the dish’s tag, keeps the price of the day, and bills each meal once', async () => {
+    const { client, order, lunch, dinner, ekta } = await ward();
+    const thali = { name: 'Thali', mealTimeIds: [], tags: '', allergens: '', isCharged: true, price: 120, gstRate: 5, sacCode: '9963' };
+    expect((await client.post('dishes', { ...thali, price: 0 })).data.error).toContain('price');
+    const { data: dish } = await client.post('dishes', thali);
+    const { data: [meal] } = await order({ dishId: dish.id, mealTimeId: lunch, price: 1 });
+    expect(meal).toMatchObject({ price: 120, gstRate: 5, isBilled: false });
+    await order({ dishId: dish.id, date: addDays(TODAY, 1) }); // not eaten yet, so not billed yet
+    await order({ mealTimeId: dinner }); // included in the stay
+    await client.call('PATCH', `dishes/${dish.id}`, { ...thali, price: 500 });
+
+    const options = async () => (await client.get(`patients/${ekta}/billable`)).data.options;
+    const [charged, included] = await options();
+    expect(charged).toMatchObject({ source: 'CHARGED_MEAL', rate: 120, gstRate: 5, mealId: meal.id });
+    expect(included).toMatchObject({ source: 'DIET_LOG', rate: 0 });
+    const item = { description: charged.name, amount: charged.rate, gstRate: 5, sacCode: '9963', mealId: meal.id };
+    const bill = { patientId: ekta, patientName: '', items: [item], paymentMode: 'Cash' };
+    // Two people billing at the same moment: only one goes through.
+    const replies = await Promise.all([client.post('invoices', bill), client.post('invoices', bill)]);
+    expect(replies.map((reply) => reply.status).sort()).toEqual([200, 409]);
+    expect(replies.find((reply) => reply.status === 200)!.data.invoice).toMatchObject({ amount: 126, taxAmount: 6 });
+    expect((await options()).map((option: any) => option.source)).toEqual(['DIET_LOG']);
+    expect((await client.get(`patients/${ekta}/care`)).data.diets.find((diet: any) => diet.id === meal.id).isBilled).toBe(true);
+  });
+  it('a typed meal can be charged, and one patient’s meal never goes on another’s bill', async () => {
+    const { client, order, ekta, santosh } = await ward();
+    const { data: [meal] } = await order({ dishId: '', directives: 'Fruit plate', price: 80 });
+    const item = { description: 'x', amount: 80, mealId: meal.id };
+    expect((await client.post('invoices', { patientId: santosh, patientName: '', items: [item], paymentMode: 'Cash' })).status).toBe(409);
+    expect((await client.post('invoices', { patientName: 'Walk-in', items: [item], paymentMode: 'Cash' })).status).toBe(409);
+    expect((await client.post('invoices', { patientId: ekta, patientName: '', items: [item], paymentMode: 'Cash' })).status).toBe(200);
+  });
+});

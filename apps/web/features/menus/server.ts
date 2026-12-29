@@ -59,7 +59,9 @@ export async function removeMealTime(db: Db, hospitalId: string, id: string): Pr
 
 // ---- Dishes
 
-const toDish = ({ hospitalId: _, createdAt: __, ...row }: DishRow): Dish => row;
+const toDish = ({ hospitalId: _, createdAt: __, price, gstRate, ...row }: DishRow): Dish => ({
+  ...row, price: price.toNumber(), gstRate: gstRate.toNumber(),
+});
 
 export async function listDishes(db: Db, hospitalId: string): Promise<Dish[]> {
   return (await db.dish.findMany({ where: { hospitalId }, orderBy: { name: 'asc' } })).map(toDish);
@@ -76,6 +78,10 @@ export const dishInput = z.strictObject({
   mealTimeIds: z.array(text).max(50).describe('Empty when it suits any meal time'),
   tags: text.describe('Such as "No salt, soft"'),
   allergens: text.describe('Such as "Milk, nuts"'),
+  isCharged: z.boolean().default(false).describe('Charged separately, instead of included in the stay'),
+  price: z.number().default(0).describe('Rupees, when charged separately'),
+  gstRate: z.number().default(0),
+  sacCode: text.default(''),
 });
 export const dishChange = z.union([dishInput, z.strictObject({ isAvailable: z.boolean() })]);
 

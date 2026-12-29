@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildInvoice, invoicesBetween, priceItems, therapyOptions, totalBilled, totalCollected } from '@/features/billing/logic';
 import { gstCsv, gstSummary, splitGst } from '@/features/billing/gst';
-import type { Therapy } from '@/features/ipd/types';
+import type { Diet, Therapy } from '@/features/ipd/types';
 import { patient } from '../fixtures/records';
 
 const NOW = new Date('2026-12-28T20:30:00Z'); // 29 Dec, 2 am in India
@@ -52,6 +52,16 @@ describe('therapyOptions', () => {
     expect(therapyOptions(patient(), care([therapy()]))).toMatchObject([{ name: 'Shirodhara', rate: 1500, gstRate: 5, sacCode: '9993', source: 'SCHEDULED_IPD', therapyId: 't1' }]));
   it('B11: skips therapies that are already on an invoice', () =>
     expect(therapyOptions(patient(), care([therapy({ isBilled: true })]))).toEqual([]));
+  it('bills charged meals once, but not stopped ones or those for a later day', () => {
+    const meal = (id: string, more: Partial<Diet> = {}): Diet => ({
+      id, date: 'Dec 29, 2026', servedOn: '2026-12-29', meal: 'Lunch', directives: 'Thali', details: '', note: '', status: 'Delivered', price: 120, gstRate: 5, sacCode: '9963', isBilled: false, ...more,
+    });
+    const diets = [meal('1'), meal('2', { isBilled: true }), meal('3', { status: 'Stopped' }), meal('4', { servedOn: '2026-12-30' }), meal('5', { price: 0 })];
+    expect(therapyOptions(patient(), { ...care(), diets }, '2026-12-29')).toMatchObject([
+      { source: 'CHARGED_MEAL', mealId: '1', name: 'Meal: Thali, Lunch, Dec 29, 2026', rate: 120, gstRate: 5, sacCode: '9963' },
+      { source: 'DIET_LOG', rate: 0 },
+    ]);
+  });
   it('returns nothing for a patient without care', () => expect(therapyOptions(patient(), care())).toEqual([]));
 });
 

@@ -63,3 +63,41 @@ test('a dish switched off is not offered, and the Meals tab uses the menu', asyn
   await page.getByRole('button', { name: 'Send to kitchen' }).click();
   await expect(row(page, 'Khichdi with ghee')).toContainText('Ordered for Kitchen');
 });
+
+test('a meal charged separately is on the bill, an included one is free', async ({ page }) => {
+  await signInToDashboard(page);
+  await admit(page, 'Ekta Tyagi', '101');
+  await page.goto('/menus');
+  await page.getByRole('button', { name: 'Add dish' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Name').fill('Special thali');
+  await dialog.getByLabel('Charge').selectOption('Charged separately');
+  await dialog.getByLabel('Price (₹)').fill('200');
+  await dialog.getByLabel('GST').selectOption('5');
+  await dialog.getByRole('button', { name: 'Add dish' }).click();
+  await expect(row(page, 'Special thali')).toContainText('Charged: ₹200 + 5% GST');
+  await expect(row(page, 'Mung Yusha')).toContainText('Included in stay');
+
+  await page.getByRole('button', { name: 'Assign Special thali' }).click();
+  await expect(dialog.getByText('Charged separately: ₹200 + 5% GST for each patient')).toBeVisible();
+  await dialog.getByLabel('Ekta Tyagi').click();
+  await dialog.getByRole('button', { name: 'Assign', exact: true }).click();
+  await expect(page.getByText('sent to the kitchen for Ekta Tyagi')).toBeVisible();
+  await page.getByRole('button', { name: 'Assign Mung Yusha' }).click();
+  await dialog.getByLabel('Ekta Tyagi').click();
+  await dialog.getByRole('button', { name: 'Assign', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+
+  await page.goto('/kitchen');
+  await page.getByLabel(/Status of Breakfast.* for Ekta/).selectOption('Delivered');
+  await expect(page.getByLabel(/Status of Breakfast.* for Ekta/)).toHaveValue('Delivered');
+  await page.getByLabel(/Status of Evening.* for Ekta/).selectOption('Delivered');
+  await expect(page.getByLabel(/Status of Evening.* for Ekta/)).toHaveValue('Delivered');
+  await discharge(page, 'Ekta Tyagi');
+  await page.getByRole('button', { name: 'New invoice' }).click();
+  await expect(dialog.getByRole('group', { name: 'Meals charged separately' }).getByLabel(/Special thali/)).toBeChecked();
+  await expect(dialog.getByRole('group', { name: 'Meals included in the stay' }).getByLabel(/Mung Yusha/)).not.toBeChecked();
+  await expect(dialog.getByLabel('Bill total')).toContainText('₹210');
+  await dialog.getByRole('button', { name: 'Save invoice' }).click();
+  await expect(row(page, 'Ekta Tyagi').first()).toContainText('₹210');
+});

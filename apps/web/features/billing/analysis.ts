@@ -1,3 +1,4 @@
+import { MEAL_PREFIX } from './logic';
 import { addDays } from '@/lib/dates';
 import { invoicesBetween } from './logic';
 import type { IncomeEntry } from './types';
@@ -133,7 +134,7 @@ export function incomeByService(entries: IncomeEntry[]): Share[] {
     const items = entry.items;
     const sum = items.reduce((total, item) => total + item.amount, 0);
     if (sum <= 0) add(OTHER, entry.amount);
-    else for (const item of items) add(item.description, (item.amount / sum) * entry.amount);
+    else for (const item of items) add(item.description.startsWith(MEAL_PREFIX) ? 'Meals' : item.description, (item.amount / sum) * entry.amount);
   }
   return toShares(totals);
 }

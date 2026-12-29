@@ -12,7 +12,7 @@ import type { Patient } from '@/features/patients/types';
 import { todayLocal } from '@/lib/dates';
 import { AppError } from '@/lib/errors';
 import { useAction, useForm } from '@/lib/hooks';
-import { suits, type Dish, type MealTime } from '../logic';
+import { chargeLabel, suits, type Dish, type MealTime } from '../logic';
 
 /** Sends a dish to the kitchen for one or more admitted patients. */
 export function AssignDialog({ dish, mealTimes, patients, onClose }: {
@@ -40,6 +40,7 @@ export function AssignDialog({ dish, mealTimes, patients, onClose }: {
             patientIds: chosen,
             dishId: dish.id,
             directives: '',
+            price: 0,
             acceptedPatientIds: duplicates.map((item) => item.patientId),
           }),
         (orders) => `${dish.name} sent to the kitchen for ${orders.length === 1 ? orders[0].patientName : `${orders.length} patients`}.`
@@ -53,7 +54,7 @@ export function AssignDialog({ dish, mealTimes, patients, onClose }: {
   return (
     <FormDialog
       title={`Assign ${dish.name}`}
-      description={dish.tags || undefined}
+      description={[dish.isCharged ? `Charged separately: ${chargeLabel(dish)} for each patient` : 'Included in the stay', dish.tags].filter(Boolean).join('. ')}
       submitLabel={duplicates.length > 0 ? 'Assign anyway' : chosen.length > 1 ? `Assign to ${chosen.length} patients` : 'Assign'}
       disabled={chosen.length === 0}
       onClose={onClose}

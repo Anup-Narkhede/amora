@@ -26,14 +26,20 @@ describe('createVitals', () => {
 
 describe('meals', () => {
   const lunch = { id: 'm1', name: 'Lunch' };
-  const dish = { id: 'd1', name: 'Mung Yusha', mealTimeIds: ['m1'], tags: 'No salt', allergens: 'milk', isAvailable: true };
+  const dish = { id: 'd1', name: 'Mung Yusha', mealTimeIds: ['m1'], tags: 'No salt', allergens: 'milk', isAvailable: true, isCharged: true, price: 120, gstRate: 5, sacCode: '9963' };
   const order = { mealTime: lunch, directives: ' Soup ', note: ' half ', date: '2026-12-29' };
   const create = (more: object = {}) => createDiet({ ...order, ...more }, '2026-12-29');
   it('B10: every meal gets its own id', () => expect(create().id).not.toBe(create().id));
   it('B12: is saved with a status the kitchen uses', () =>
     expect(create()).toMatchObject({ meal: 'Lunch', directives: 'Soup', note: 'half', status: 'Ordered for Kitchen', dishId: null }));
   it('from the menu keeps the dish’s name, tags and allergens', () =>
-    expect(create({ dish })).toMatchObject({ directives: 'Mung Yusha', details: 'No salt. Contains milk', dishId: 'd1' }));
+    expect(create({ dish })).toMatchObject({ directives: 'Mung Yusha', details: 'No salt. Contains milk', dishId: 'd1', price: 120, gstRate: 5, sacCode: '9963' }));
+  it('typed by hand can have a price, and is included without one', () => {
+    expect(create().price).toBe(0);
+    expect(create({ price: 80 })).toMatchObject({ price: 80, gstRate: 0 });
+    expect(create({ dish, price: 1 }).price).toBe(120); // the menu decides
+    expect(() => create({ price: -1 })).toThrow('price');
+  });
   it('refuses a dish that is off or not for this meal, an empty order, and the past', () => {
     expect(() => create({ dish: { ...dish, isAvailable: false } })).toThrow('switched off');
     expect(() => create({ dish: { ...dish, mealTimeIds: ['m2'] } })).toThrow("isn't served at Lunch");
@@ -45,8 +51,12 @@ describe('meals', () => {
 
 it('checkDish tidies the name, keeps the order of the day, and refuses repeats', () => {
   const times = [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }];
-  const input = { name: ' Mung  Yusha ', mealTimeIds: ['b', 'a'], tags: '', allergens: ' milk ' };
-  expect(checkDish(input, [], times)).toEqual({ name: 'Mung Yusha', mealTimeIds: ['a', 'b'], tags: '', allergens: 'milk' });
+  const input = { name: ' Mung  Yusha ', mealTimeIds: ['b', 'a'], tags: '', allergens: ' milk ', isCharged: false, price: 50, gstRate: 5, sacCode: 'x' };
+  // Included in the stay: no price is kept.
+  expect(checkDish(input, [], times)).toEqual({ name: 'Mung Yusha', mealTimeIds: ['a', 'b'], tags: '', allergens: 'milk', isCharged: false, price: 0, gstRate: 0, sacCode: '' });
+  expect(checkDish({ ...input, isCharged: true }, [], times)).toMatchObject({ isCharged: true, price: 50, gstRate: 5 });
+  for (const price of [0, -5, NaN]) expect(() => checkDish({ ...input, isCharged: true, price }, [], times)).toThrow('price');
+  expect(() => checkDish({ ...input, isCharged: true, gstRate: 7 }, [], times)).toThrow('GST');
   expect(() => checkDish(input, [{ name: 'MUNG yusha' }], times)).toThrow('already exists');
   expect(() => checkDish({ ...input, name: ' ' }, [], times)).toThrow('name');
   expect(() => checkDish({ ...input, mealTimeIds: ['x'] }, [], times)).toThrow('listed meal times');

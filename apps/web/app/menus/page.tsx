@@ -4,14 +4,15 @@ import { Pencil, Plus, Power, Send, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/app/confirm-dialog';
 import { DataTable } from '@/components/app/data-table';
-import { CheckboxField, TextField } from '@/components/app/fields';
+import { CheckboxField, SelectField, TextField } from '@/components/app/fields';
 import { FormDialog } from '@/components/app/form-dialog';
 import { Page, PageHeader, PageLoading, Section } from '@/components/app/page';
 import { StatusBadge } from '@/components/app/status-badge';
 import { Button } from '@/components/ui/button';
+import { GST_OPTIONS } from '@/features/billing/components/gst-options';
 import { AssignDialog } from '@/features/menus/components/assign-dialog';
 import { MealTimes } from '@/features/menus/components/meal-times';
-import type { Dish, MealTime } from '@/features/menus/logic';
+import { chargeLabel, INCLUDED, type Dish, type MealTime } from '@/features/menus/logic';
 import { dishStore, mealTimeStore } from '@/features/menus/store';
 import { isHospitalized } from '@/features/patients/logic';
 import { patientStore } from '@/features/patients/store';
@@ -64,6 +65,10 @@ export default function MenusPage() {
             },
             { header: 'Meals', cell: (dish) => <span className="max-md:text-right">{timesOf(dish)}</span> },
             { header: 'Contains', cell: (dish) => dish.allergens || 'Nothing noted' },
+            {
+              header: 'Charge',
+              cell: (dish) => <StatusBadge tone={dish.isCharged ? 'info' : 'neutral'}>{dish.isCharged ? `Charged: ${chargeLabel(dish)}` : INCLUDED}</StatusBadge>,
+            },
             { header: 'Status', cell: (dish) => <StatusBadge tone={dish.isAvailable ? 'success' : 'neutral'}>{dish.isAvailable ? 'Available' : 'Off'}</StatusBadge> },
             {
               header: 'Actions',
@@ -127,14 +132,18 @@ function DishDialog({ editing, mealTimes, onClose }: { editing?: Dish; mealTimes
   const { save } = useAction();
   const { values, setValues, bind } = useForm({
     name: editing?.name ?? '', mealTimeIds: editing?.mealTimeIds ?? [], tags: editing?.tags ?? '', allergens: editing?.allergens ?? '',
+    charge: editing?.isCharged ? 'CHARGED' : 'INCLUDED', price: editing?.isCharged ? String(editing.price) : '', gstRate: String(editing?.gstRate ?? 0), sacCode: editing?.sacCode ?? '',
   });
+  const isCharged = values.charge === 'CHARGED';
+  const { charge: _, ...rest } = values;
+  const input = { ...rest, isCharged, price: Number(values.price), gstRate: Number(values.gstRate) };
   return (
     <FormDialog
       title={editing ? `Edit ${editing.name}` : 'Add dish'}
       submitLabel={editing ? 'Save changes' : 'Add dish'}
       onClose={onClose}
       onSubmit={() =>
-        save(() => (editing ? dishStore.update(editing.id, values) : dishStore.create(values)), (dish) => `${dish.name} ${editing ? 'saved' : 'added to the menu'}.`)
+        save(() => (editing ? dishStore.update(editing.id, input) : dishStore.create(input)), (dish) => `${dish.name} ${editing ? 'saved' : 'added to the menu'}.`)
       }
     >
       <TextField label="Name" required placeholder="e.g. Mung Yusha" {...bind('name')} />
@@ -154,6 +163,18 @@ function DishDialog({ editing, mealTimes, onClose }: { editing?: Dish; mealTimes
           />
         ))}
       </fieldset>
+      <SelectField
+        label="Charge"
+        options={[{ value: 'INCLUDED', label: 'Included in the stay' }, { value: 'CHARGED', label: 'Charged separately' }]}
+        {...bind('charge')}
+      />
+      {isCharged && (
+        <div className="grid grid-cols-3 gap-4">
+          <TextField label="Price (₹)" type="number" min={0.01} step="0.01" required {...bind('price')} />
+          <SelectField label="GST" options={GST_OPTIONS} {...bind('gstRate')} />
+          <TextField label="SAC code" {...bind('sacCode')} />
+        </div>
+      )}
       <TextField label="Tags" placeholder="e.g. No salt, soft" {...bind('tags')} />
       <TextField label="Contains (allergens)" placeholder="e.g. milk, nuts" hint="Shown to the kitchen and when assigning." {...bind('allergens')} />
     </FormDialog>
