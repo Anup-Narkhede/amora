@@ -269,6 +269,15 @@ The rule is `findClashes` in `features/appointments/logic.ts`, used by both the 
   the price it had. Charged meals are ticked on the bill already, and each can be billed once. Mark meals as
   delivered before a discharge: undelivered ones are stopped and not billed.
 
+## How diet plans work
+
+- **Menus → Diet plans** has plans for several days, made from your dishes. Doctors add and change them.
+- A doctor prescribes one from the patient's record, and can change it for that patient only.
+- **Admitted:** every meal is ordered at once for its own day, so nothing has to run overnight. **At home:** it's
+  only printed.
+- Two plans can't cover the same day. Stopping one takes its undelivered meals off the kitchen's list from today.
+- After a discharge the plan carries on at home, without the kitchen. Printing gives the days that are left.
+
 ## How insurance claims work
 
 A claim is open until its money is recorded with a bank reference (UTR), or it's closed or rejected

@@ -9,6 +9,7 @@ import { FormDialog } from '@/components/app/form-dialog';
 import { Page, PageHeader, PageLoading, Section } from '@/components/app/page';
 import { StatusBadge } from '@/components/app/status-badge';
 import { Button } from '@/components/ui/button';
+import { SavedPlans } from '@/features/diet-plans/components/saved-plans';
 import { GST_OPTIONS } from '@/features/billing/components/gst-options';
 import { AssignDialog } from '@/features/menus/components/assign-dialog';
 import { MealTimes } from '@/features/menus/components/meal-times';
@@ -16,7 +17,7 @@ import { chargeLabel, INCLUDED, type Dish, type MealTime } from '@/features/menu
 import { dishStore, mealTimeStore } from '@/features/menus/store';
 import { isHospitalized } from '@/features/patients/logic';
 import { patientStore } from '@/features/patients/store';
-import { can } from '@/features/session/logic';
+import { can, isPhysicianOrAdmin } from '@/features/session/logic';
 import { useSession } from '@/features/session/useSession';
 import { useAction, useCollection, useForm } from '@/lib/hooks';
 
@@ -104,6 +105,13 @@ export default function MenusPage() {
           ]}
         />
       </Section>
+      <SavedPlans
+        hospitalId={session.hospitalId}
+        mealTimes={mealTimes.data}
+        dishes={dishes}
+        isReady={isReady && !loading}
+        canEdit={isPhysicianOrAdmin(session.user)}
+      />
       <MealTimes mealTimes={mealTimes.data} loading={mealTimes.loading} error={mealTimes.error} canEdit={canEdit} />
       {form && <DishDialog editing={form.editing} mealTimes={mealTimes.data} onClose={() => setForm(null)} />}
       {assigning && (

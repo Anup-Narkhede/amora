@@ -47,7 +47,7 @@ export async function getCareRecord(db: Db, patientId: string): Promise<CareReco
   const where = { patientId };
   const [vitals, diets, therapies, soapNotes] = await Promise.all([
     db.vitals.findMany({ where, ...newestFirst }),
-    db.diet.findMany({ where, ...newestFirst }),
+    db.diet.findMany({ where, orderBy: [{ servedOn: 'desc' }, { createdAt: 'desc' }] }),
     listTherapies(db, patientId),
     db.soapNote.findMany({ where, ...newestFirst }),
   ]);
@@ -138,6 +138,8 @@ export async function dischargePatient(db: Db, hospitalId: string, patientId: st
     where: { patientId: patient.id, status: { not: 'Delivered' }, servedOn: { gte: toDbDate(todayLocal()) } },
     data: { status: MEAL_STOPPED },
   });
+  // A diet plan carries on at home, without the kitchen.
+  await db.patientDiet.updateMany({ where: { patientId: patient.id, isForKitchen: true }, data: { isForKitchen: false } });
   await db.patient.update({ where: { id: patient.id }, data: { careStatus: 'PENDING_SETTLEMENT' } });
   return getPatient(db, hospitalId, patient.id);
 }
@@ -204,6 +206,6 @@ export const mealStatusInput = z.object({ status: z.enum(DIET_STATUSES) });
 export async function setMealStatus(db: Db, hospitalId: string, id: string, status: string): Promise<Diet> {
   const order = await db.diet.findFirst({ where: { id, hospitalId } });
   if (!order) throw notFound('The meal order');
-  if (order.status === MEAL_STOPPED) throw new AppError('This meal was stopped because the patient was discharged.');
+  if (order.status === MEAL_STOPPED) throw new AppError('This meal was stopped: the patient was discharged, or a doctor stopped the diet plan.');
   return toDiet(await db.diet.update({ where: { id }, data: { status } }));
 }

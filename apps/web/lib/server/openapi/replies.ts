@@ -4,6 +4,7 @@ import type { Claim, ClaimDetails, Insurer } from '@/features/claims/types';
 import type { Appointment, Clash } from '@/features/appointments/logic';
 import type { HospitalProfile } from '@/features/hospitals/types';
 import type { InventoryItem } from '@/features/inventory/logic';
+import type { DietPlan, PatientDiet } from '@/features/diet-plans/logic';
 import type { Dish, MealTime } from '@/features/menus/logic';
 import type { CareRecord, Diet, DuplicateMeal, MealOrder, SoapNote, Therapy, Vitals } from '@/features/ipd/types';
 import type { PanchakarmaSession } from '@/features/panchakarma/logic';
@@ -125,6 +126,18 @@ export const mealTime = reply<MealTime>()('MealTime', 'When a meal is served', {
 export const dish = reply<Dish>()('Dish', 'A dish on the menu', {
   id: text, name: text, mealTimeIds: z.array(text).describe('Empty when it suits any'), tags: text, allergens: text, isAvailable: z.boolean(),
   isCharged: z.boolean().describe('Charged separately, instead of included in the stay'), price: money, gstRate: z.number(), sacCode: text,
+});
+const planMeals = z.array(
+  z.strictObject({
+    day: z.number(), mealTimeId: text, meal: text, dishId: text.describe('Empty when it was typed'), directives: text.describe('The dish, or what was typed'),
+  })
+);
+export const dietPlan = reply<DietPlan>()('DietPlan', 'Meals for several days, saved to prescribe again', {
+  id: text, name: text, days: z.number(), advice: text, meals: planMeals,
+});
+export const patientDiet = reply<PatientDiet>()('PatientDiet', 'A diet plan prescribed for one patient', {
+  id: text, patientId: text, name: text, days: z.number(), advice: text, meals: planMeals, doctorName: text, startDate: date, endDate: date,
+  isForKitchen: z.boolean().describe('Its meals are ordered from the kitchen'), stoppedOn: date.optional(),
 });
 export const therapy = reply<Therapy>()('Therapy', 'A therapy given during a stay', {
   id: text, date: displayDate, procedure: text, therapist: text, price: text.describe('Rupees, as text'),

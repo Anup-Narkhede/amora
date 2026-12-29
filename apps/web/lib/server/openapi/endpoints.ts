@@ -1,4 +1,5 @@
 import { z, type ZodType } from 'zod';
+import * as diets from '@/features/diet-plans/server';
 import * as appointments from '@/features/appointments/server';
 import * as billing from '@/features/billing/server';
 import * as claims from '@/features/claims/server';
@@ -105,6 +106,16 @@ export const endpoints: Endpoint[] = [
   inpatient('POST', '/dishes', 'Add a dish', replies.dish, { body: menus.dishInput }),
   inpatient('PATCH', '/dishes/{id}', 'Change a dish', replies.dish, { body: menus.dishChange, details: 'Every field to edit it, or only isAvailable to switch it on or off.' }),
   inpatient('DELETE', '/dishes/{id}', 'Delete a dish', replies.none, { details: 'Meals already ordered keep its name.' }),
+  inpatient('GET', '/diet-plans', 'List saved diet plans', z.array(replies.dietPlan)),
+  inpatient('POST', '/diet-plans', 'Save a diet plan', replies.dietPlan, { body: diets.dietPlanInput, details: 'Doctors only.' }),
+  inpatient('PATCH', '/diet-plans/{id}', 'Change a saved diet plan', replies.dietPlan, { body: diets.dietPlanInput, details: 'Doctors only. Plans already prescribed keep their own copy.' }),
+  inpatient('DELETE', '/diet-plans/{id}', 'Delete a saved diet plan', replies.none, { details: 'Doctors only. Plans already prescribed keep their own copy.' }),
+  inpatient('GET', '/patients/{id}/diets', 'List diet plans prescribed for a patient', z.array(replies.patientDiet)),
+  inpatient('POST', '/patients/{id}/diets', 'Prescribe a diet plan', replies.patientDiet, {
+    body: diets.prescribeInput,
+    details: 'Doctors only. For an admitted patient every meal is ordered from the kitchen for its day; at home nothing is. Answers 409 with the duplicates when some of the meals are already ordered; send acceptDuplicates to order them as well.',
+  }),
+  inpatient('PATCH', '/patient-diets/{id}', "Stop a patient's diet plan", replies.patientDiet, { body: diets.stopInput, details: 'Doctors only. Meals not delivered yet are stopped, from today on.' }),
   inpatient('GET', '/meal-times', 'List meal times', z.array(replies.mealTime)),
   inpatient('POST', '/meal-times', 'Add a meal time', replies.mealTime, { body: menus.mealTimeInput }),
   inpatient('PATCH', '/meal-times/{id}', 'Rename or move a meal time', z.array(replies.mealTime), { body: menus.mealTimeChange }),

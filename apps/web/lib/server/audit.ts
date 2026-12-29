@@ -74,6 +74,7 @@ export async function patientOfRecord(db: Db, pattern: string, id: string | unde
   const query = { where: { id }, select: { patientId: true } };
   const record = pattern.startsWith('/appointments/') ? await db.appointment.findUnique(query)
     : pattern.startsWith('/meal-orders/') ? await db.diet.findUnique(query)
+    : pattern.startsWith('/patient-diets/') ? await db.patientDiet.findUnique(query)
     : pattern.startsWith('/panchakarma/') ? await db.panchakarmaProtocol.findUnique(query)
     : pattern.startsWith('/claims/') ? await db.claim.findUnique(query)
     : pattern.startsWith('/claim-payments/') ? (await db.claimPayment.findUnique({ where: { id }, select: { claim: { select: { patientId: true } } } }))?.claim

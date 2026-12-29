@@ -34,6 +34,14 @@ for (const theme of ['light', 'dark']) {
     await page.getByRole('button', { name: 'New invoice' }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
     found['new invoice form'] = await problems(page);
+    await page.goto('/patients/UHID-2026-0001');
+    await page.getByRole('button', { name: 'Prescribe diet' }).click();
+    await page.getByLabel('Plan name').fill('Light diet');
+    await page.getByLabel(/^Dinner.*day 1/).selectOption('Mung Yusha');
+    found['diet plan form'] = await problems(page);
+    await page.getByRole('dialog').getByRole('button', { name: 'Prescribe', exact: true }).click();
+    await expect(page.getByRole('article', { name: 'Diet plan Light diet' })).toBeVisible();
+    found['diet plan'] = await problems(page);
     // Booked twice at the same time, so the warning shows.
     await page.goto('/appointments');
     for (const time of [1, 2]) {

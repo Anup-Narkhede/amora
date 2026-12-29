@@ -6,7 +6,7 @@ import type { SoapNote, Therapy, Vitals } from './types';
 
 /** The kitchen moves a meal through these. */
 export const DIET_STATUSES = ['Ordered for Kitchen', 'In Preparation', 'Delivered'] as const;
-/** Set when the patient goes home before the meal is delivered. It isn't cooked, and isn't deleted either. */
+/** Set when the patient goes home, or a doctor stops the diet plan, before the meal is delivered. It isn't cooked, and isn't deleted either. */
 export const MEAL_STOPPED = 'Stopped';
 
 export const NOT_MEASURED = 'Not measured';

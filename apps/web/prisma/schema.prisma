@@ -101,6 +101,8 @@ model Hospital {
   therapyRooms  TherapyRoom[]
   mealTimes     MealTime[]
   dishes        Dish[]
+  dietPlans     DietPlan[]
+  patientDiets  PatientDiet[]
   prescriptions Prescription[]
   protocols     PanchakarmaProtocol[]
   invoices      Invoice[]
@@ -163,6 +165,7 @@ model Patient {
   invoices      Invoice[]
   policy        InsurancePolicy?
   claims        Claim[]
+  dietPlans     PatientDiet[]
 
   @@unique([hospitalId, uhid])
   @@index([hospitalId, createdAt])
@@ -253,38 +256,81 @@ model Vitals {
 
 /// A meal ordered for a patient.
 model Diet {
-  id         String   @id
-  hospitalId String
-  patientId  String
+  id            String   @id
+  hospitalId    String
+  patientId     String
   /// The meal time and dish as text, so later changes to the menu don't alter past orders.
-  meal       String
-  directives String
+  meal          String
+  directives    String
   /// The dish's tags and allergens when it was ordered.
-  details    String   @default("")
-  note       String   @default("")
-  servedOn   DateTime @default(now()) @db.Date
-  mealTimeId String?
-  dishId     String?
-  status     String
+  details       String   @default("")
+  note          String   @default("")
+  servedOn      DateTime @default(now()) @db.Date
+  mealTimeId    String?
+  dishId        String?
+  /// The diet plan it came from, if any.
+  patientDietId String?
+  status        String
   /// Zero when it's included in the stay. As it was when ordered.
-  price      Decimal  @default(0) @db.Decimal(12, 2)
-  gstRate    Decimal  @default(0) @db.Decimal(5, 2)
-  sacCode    String   @default("")
+  price         Decimal  @default(0) @db.Decimal(12, 2)
+  gstRate       Decimal  @default(0) @db.Decimal(5, 2)
+  sacCode       String   @default("")
   /// Set once billed, so it can't be billed twice.
-  invoiceId  String?
-  createdAt  DateTime @default(now())
+  invoiceId     String?
+  createdAt     DateTime @default(now())
 
-  hospital Hospital  @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
-  patient  Patient   @relation(fields: [patientId], references: [id], onDelete: Cascade)
-  mealTime MealTime? @relation(fields: [mealTimeId], references: [id], onDelete: SetNull)
-  dish     Dish?     @relation(fields: [dishId], references: [id], onDelete: SetNull)
-  invoice  Invoice?  @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  hospital    Hospital     @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  patient     Patient      @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  mealTime    MealTime?    @relation(fields: [mealTimeId], references: [id], onDelete: SetNull)
+  dish        Dish?        @relation(fields: [dishId], references: [id], onDelete: SetNull)
+  invoice     Invoice?     @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  patientDiet PatientDiet? @relation(fields: [patientDietId], references: [id], onDelete: SetNull)
 
   @@index([patientId, createdAt])
   @@index([hospitalId, servedOn])
+  @@index([patientDietId])
 }
 
 /// When meals are served, in the order of the day.
+/// Meals for several days, saved to prescribe again.
+model DietPlan {
+  id         String   @id
+  hospitalId String
+  name       String
+  days       Int
+  advice     String   @default("")
+  /// PlanMeal[]: which dish on which day and meal.
+  meals      Json
+  createdAt  DateTime @default(now())
+
+  hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+
+  @@unique([hospitalId, name])
+}
+
+/// A diet plan prescribed for one patient. It keeps its own copy of the meals.
+model PatientDiet {
+  id           String    @id
+  hospitalId   String
+  patientId    String
+  name         String
+  startDate    DateTime  @db.Date
+  days         Int
+  advice       String    @default("")
+  meals        Json
+  doctorName   String
+  /// Whether its meals were ordered from the kitchen. False at home, and after a discharge.
+  isForKitchen Boolean
+  stoppedOn    DateTime? @db.Date
+  createdAt    DateTime  @default(now())
+
+  hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  patient  Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  orders   Diet[]
+
+  @@index([patientId, createdAt])
+}
+
 model MealTime {
   id         String @id
   hospitalId String

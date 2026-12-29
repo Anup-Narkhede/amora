@@ -13,7 +13,7 @@ import { MealContent } from '@/features/ipd/components/meal-content';
 import { DIET_STATUSES, MEAL_STOPPED } from '@/features/ipd/logic';
 import { mealOrderStore } from '@/features/ipd/store';
 import type { MealOrder } from '@/features/ipd/types';
-import { shortStatus } from '@/features/patients/logic';
+import { isHospitalized, shortStatus } from '@/features/patients/logic';
 import { can } from '@/features/session/logic';
 import { useSession } from '@/features/session/useSession';
 import { addDays, formatDate, todayLocal } from '@/lib/dates';
@@ -65,7 +65,7 @@ export default function KitchenPage() {
                 {
                   header: 'Status',
                   cell: (order) => order.status === MEAL_STOPPED ? (
-                    <StatusBadge tone="neutral">Stopped: patient went home</StatusBadge>
+                    <StatusBadge tone="neutral">{isHospitalized(order.roomInfo) ? "Stopped: don't make it" : 'Stopped: patient went home'}</StatusBadge>
                   ) : (
                     <SelectField
                       label={`Status of ${order.meal} for ${order.patientName}`}

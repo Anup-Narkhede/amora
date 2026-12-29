@@ -11,6 +11,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { InsuranceTag } from '@/features/claims/components/claim-badge';
 import { InsuranceSection } from '@/features/claims/components/insurance-section';
+import { DietSection } from '@/features/diet-plans/components/diet-section';
 import { AdmitDialog } from '@/features/patients/components/admit-dialog';
 import { ConsultationCard, ConsultationPrint } from '@/features/patients/components/consultation-card';
 import { ConsultationDialog } from '@/features/patients/components/consultation-dialog';
@@ -103,6 +104,8 @@ export default function PatientPage() {
       )}
 
       <InsuranceSection patient={patient} session={session} />
+
+      <DietSection patient={patient} session={session} />
 
       <Section title={`Consultations (${consultations.length})`}>
         {consultations.length === 0 ? (
