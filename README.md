@@ -5,7 +5,7 @@ Data is kept in PostgreSQL. Everything, including the database, runs from this f
 
 **Contents:** [Run it](#run-it) · [Tech stack](#tech-stack) · [Architecture](#architecture) ·
 [How it flows](#how-it-flows) · [Test it](#test-it) · [Where things are](#where-things-are) ·
-[Security](#security) · [Go online](DEPLOY.md)
+[Security](#security) · [Go online](DEPLOY.md) · [Future plan](FUTURE_PLAN.md)
 
 ## Run it
 
