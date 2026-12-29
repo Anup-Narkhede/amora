@@ -34,7 +34,8 @@ background after you stop the app.
 | `npm run db:stop` | Stops the database. Your data is kept. |
 | `npm run db:reset` | **Deletes all local data** and starts again with demo data |
 
-To use another PostgreSQL server, change `DATABASE_URL` in `apps/web/.env`.
+To use another PostgreSQL server, change `DATABASE_URL` in `apps/web/.env`, and set `TEST_DATABASE_URL` to a
+database on your computer. Tests add and delete records, so they refuse to run anywhere else.
 
 ## Tech stack
 

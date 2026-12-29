@@ -2,7 +2,9 @@ import { PrismaClient, type Prisma } from '@prisma/client';
 
 // `next dev` reloads modules on every change; keep one client so connections don't pile up.
 const globals = globalThis as { prisma?: PrismaClient };
-export const prisma = globals.prisma ?? new PrismaClient();
+export const prisma = globals.prisma ??
+  // A database far away answers slowly, and a change asks it several things. The default limit is 5 seconds.
+  new PrismaClient({ transactionOptions: { maxWait: 20_000, timeout: 60_000 } });
 if (process.env.NODE_ENV !== 'production') globals.prisma = prisma;
 
 export type Db = Prisma.TransactionClient;
