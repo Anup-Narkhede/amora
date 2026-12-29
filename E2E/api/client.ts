@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { afterAll } from 'vitest';
 import * as appointments from '@/app/api/appointments/route';
 import * as appointment from '@/app/api/appointments/[id]/route';
+import * as auditLog from '@/app/api/audit/route';
 import * as claimPayment from '@/app/api/claim-payments/[id]/route';
 import * as claims from '@/app/api/claims/route';
 import * as claim from '@/app/api/claims/[id]/route';
@@ -35,7 +36,10 @@ import * as prescriptions from '@/app/api/prescriptions/route';
 import * as rooms from '@/app/api/rooms/route';
 import * as room from '@/app/api/rooms/[id]/route';
 import * as schedule from '@/app/api/schedule/route';
+import * as health from '@/app/api/health/route';
+import * as license from '@/app/api/license/route';
 import * as session from '@/app/api/session/route';
+import * as sessionPin from '@/app/api/session/pin/route';
 import * as settings from '@/app/api/settings/route';
 import * as staff from '@/app/api/staff/route';
 import * as staffMember from '@/app/api/staff/[id]/route';
@@ -48,7 +52,7 @@ import { createDemoHospital } from '@/lib/server/seed';
 
 /** Every route, with :id where the path takes one. */
 const routes: Record<string, Record<string, unknown>> = {
-  appointments, 'appointments/:id': appointment, prescriptions, treatments, 'treatments/:id': treatment,
+  audit: auditLog, health, license, 'session/pin': sessionPin, appointments, 'appointments/:id': appointment, prescriptions, treatments, 'treatments/:id': treatment,
   'claim-payments/:id': claimPayment, claims, 'claims/:id': claim, 'claims/:id/close': closeClaim,
   'claims/:id/follow-ups': followUps, 'claims/:id/payments': payments, income, insurers, 'insurers/:id': insurer,
   'patients/:id/insurance': insurance, hospitals, 'hospitals/:id/staff': logins, inventory, 'inventory/:id': inventoryItem, invoices,
@@ -68,20 +72,23 @@ export interface Reply {
 /** Calls a route the way the browser would. */
 export class Client {
   cookie = '';
+  /** Sent with every request, such as an address or another website's origin. */
+  headers: Record<string, string> = {};
 
   async call(method: string, path: string, body?: unknown): Promise<Reply> {
     const [pathname] = path.split('?');
     const parts = pathname.split('/');
-    const id = parts[1];
-    const name = parts.map((part, index) => (index === 1 ? ':id' : part)).join('/');
+    const isFixed = pathname in routes;
+    const id = isFixed ? undefined : parts[1];
+    const name = isFixed ? pathname : parts.map((part, index) => (index === 1 ? ':id' : part)).join('/');
     const handler = routes[name]?.[method] as (request: NextRequest, args: object) => Promise<Response>;
     if (!handler) throw new Error(`No route for ${method} ${path}`);
     const request = new NextRequest(`http://localhost/api/${path}`, {
       method,
-      headers: { cookie: this.cookie },
+      headers: { cookie: this.cookie, ...this.headers },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-    const response = await handler(request, { params: Promise.resolve({ id }) });
+    const response = await handler(request, { params: Promise.resolve(id === undefined ? undefined : { id }) });
     const setCookie = response.headers.get('set-cookie');
     if (setCookie) this.cookie = setCookie.split(';')[0];
     const data = await response.json();

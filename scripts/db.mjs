@@ -1,6 +1,6 @@
 /**
  * Runs PostgreSQL for local development, with no separate install.
- *   start  start it if needed, update the tables, and add demo data to an empty database
+ *   start  start it if needed, update the tables, add demo data to an empty database, and back up once a day
  *   sample add a separate hospital with two years of made-up invoices, to try the reports
  *   stop   stop it
  *   reset  delete all local data, then start again
@@ -8,7 +8,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { fileURLToPath } from 'node:url';
 
@@ -27,6 +27,10 @@ if (!existsSync(ENV_FILE)) {
     { mode: 0o600 }
   );
   console.log('Created apps/web/.env');
+}
+if (!/^BACKUP_KEY=/m.test(readFileSync(ENV_FILE, 'utf8'))) {
+  appendFileSync(ENV_FILE, `BACKUP_KEY="${randomBytes(32).toString('hex')}"\n`);
+  console.log('Added BACKUP_KEY to apps/web/.env. Keep a copy somewhere safe: backups cannot be opened without it.');
 }
 const match = readFileSync(ENV_FILE, 'utf8').match(/^DATABASE_URL\s*=\s*"?([^"\r\n]+)/m);
 if (!match) throw new Error('DATABASE_URL is missing from apps/web/.env');
@@ -96,6 +100,7 @@ async function start() {
   migrate(url.href);
   if (isBundled) migrate(testUrl.href);
   run('tsx/dist/cli.mjs', ['prisma/seed.ts'], url.href);
+  if (isBundled) run('tsx/dist/cli.mjs', ['--env-file=.env', 'scripts/backup.ts', 'daily'], url.href);
   console.log(`Database ready at ${url.host}`);
 }
 

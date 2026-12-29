@@ -17,7 +17,8 @@
     "test:api": "npm run db:start && vitest run --config E2E/vitest.config.mts --project api",
     "test:e2e": "npm run db:start && playwright test --config E2E/playwright.config.ts",
     "test": "npm run test:unit && npm run test:api && npm run test:e2e",
-    "lint": "npm run lint --workspace web"
+    "lint": "npm run lint --workspace web",
+    "backup": "npm run backup --workspace web --"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.13.0",
@@ -29,5 +30,14 @@
   },
   "scarfSettings": {
     "enabled": false
+  },
+  "overrides": {
+    "@prisma/config": {
+      "effect": "3.22.6",
+      "deepmerge-ts": "8.0.0"
+    }
+  },
+  "engines": {
+    "node": ">=20.12"
   }
 }

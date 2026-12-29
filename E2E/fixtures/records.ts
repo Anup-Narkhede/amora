@@ -51,5 +51,6 @@ export const staff = (overrides: Partial<Staff> = {}): Staff => ({
   phone: '',
   status: 'Active',
   isSetupAdmin: false,
+  isLocked: false,
   ...overrides,
 });

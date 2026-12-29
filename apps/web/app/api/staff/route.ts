@@ -8,5 +8,5 @@ export const GET = readRoute(({ db, hospitalId }) => listStaff(db, hospitalId));
 export const POST = writeRoute(
   staffInput,
   ({ db, hospitalId }, input) => addStaff(db, hospitalId, input),
-  (user) => can(user, 'staff', 'edit', { requireGrant: true })
+  (user) => can(user, 'staff', 'edit')
 );

@@ -38,7 +38,7 @@ describe('the OpenAPI file', () => {
   });
   it('never describes a PIN in a reply', () => {
     for (const path of Object.values<any>(document.paths)) {
-      for (const operation of Object.values<any>(path)) expect(JSON.stringify(operation.responses)).not.toMatch(/"pin/i);
+      for (const operation of Object.values<any>(path)) expect(JSON.stringify(operation.responses)).not.toMatch(/"pin(Hash)?"/i);
     }
   });
 });
@@ -65,7 +65,7 @@ it('replies match their documentation for the routes no other test calls', async
   const medicine = { id: '1', medicineName: 'Triphala', dosageForm: 'Vati', dosage: '1', timing: '', durationDays: 5 };
   await client.post('prescriptions', { patientId: patient, doctorName: 'V', diagnosis: 'D', instructions: '', medications: [medicine] });
   expect((await client.get('prescriptions')).data).toHaveLength(1);
-  const { data: treatment } = await client.post('treatments', { treatmentName: 'T', category: 'C', price: '5', duration: '', description: '' });
+  const { data: treatment } = await client.post('treatments', { treatmentName: 'T', category: 'C', price: '5', duration: '', description: '', gstRate: 18, sacCode: '9993' });
   expect((await client.call('DELETE', `treatments/${treatment.id}`)).status).toBe(200);
   await client.get('treatments');
   await client.post('inventory', { name: 'N', category: 'C', unit: 'U', stockQuantity: '1', unitPrice: '1', reorderLevel: '1', batchNumber: 'B', expiryDate: '' });
@@ -76,7 +76,8 @@ it('replies match their documentation for the routes no other test calls', async
   expect((await client.call('PATCH', `insurers/${insurer.id}`, { name: 'J', email: '', phone: '', followUpDays: 3 })).data.name).toBe('J');
   await client.get('insurers');
   await client.get('panchakarma');
-  const { data: member } = await client.post('staff', { staffName: 'S', roleType: 'Therapist', credentials: 'C', department: '', phone: '' });
+  const { data: member } = await client.post('staff', { staffName: 'S', roleType: 'Therapist', credentials: 'C', department: '', phone: '', pin: '483920' });
   expect(member.staffName).toBe('S');
   expect((await client.get('hospitals')).status).toBe(200);
+  expect((await client.get('health')).data).toEqual({ ok: true });
 });

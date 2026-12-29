@@ -15,6 +15,7 @@ import { showDate } from '@/features/claims/components/claim-table';
 import { daysWaiting, isBeforeBill, isOpen, outstanding, received } from '@/features/claims/logic';
 import { claimStore } from '@/features/claims/store';
 import type { ClaimDetails, ClaimEvent, ClaimPayment } from '@/features/claims/types';
+import { can } from '@/features/session/logic';
 import { useSession } from '@/features/session/useSession';
 import { todayLocal } from '@/lib/dates';
 import { useAction, useQuery } from '@/lib/hooks';
@@ -50,7 +51,8 @@ export default function ClaimPage() {
     );
   }
 
-  const open = isOpen(claim.status);
+  const canEdit = can(session.user, 'billing', 'edit');
+  const open = canEdit && isOpen(claim.status);
   const beforeBill = isBeforeBill(claim.status);
   const days = daysWaiting(claim, todayLocal());
   const tds = claim.payments.reduce((sum, payment) => sum + payment.tds, 0);
@@ -64,7 +66,7 @@ export default function ClaimPage() {
     ["Insurer's claim number", claim.insurerRef || 'Not given'],
     ['Invoice', claim.invoiceNo ?? 'No bill yet'],
     ['Sent on', claim.sentOn ? `${showDate(claim.sentOn)}${days !== null ? ` (${days} days)` : ''}` : 'Not sent'],
-    ['Next reminder', open && claim.nextFollowUp ? showDate(claim.nextFollowUp) : undefined],
+    ['Next reminder', isOpen(claim.status) && claim.nextFollowUp ? showDate(claim.nextFollowUp) : undefined],
   ];
 
   return (
@@ -75,7 +77,7 @@ export default function ClaimPage() {
         description={<><span className="font-mono">{claim.claimNo}</span> · {claim.insurer.name}</>}
       >
         <Button asChild variant="outline"><Link href={`/patients/${claim.patientId}`}>Patient record</Link></Button>
-        {claim.status !== 'SETTLED' && <Button variant="outline" onClick={() => setDialog('update')}><Pencil /> Update</Button>}
+        {canEdit && claim.status !== 'SETTLED' && <Button variant="outline" onClick={() => setDialog('update')}><Pencil /> Update</Button>}
         {open && <Button variant="outline" onClick={() => setDialog('call')}><Phone /> Record call</Button>}
         {open && <Button variant={claim.status === 'READY' || beforeBill ? 'default' : 'outline'} onClick={() => setDialog('email')}><Mail /> Email insurer</Button>}
         {open && !beforeBill && claim.status !== 'READY' && <Button onClick={() => setDialog('payment')}><IndianRupee /> Record money</Button>}
@@ -90,7 +92,7 @@ export default function ClaimPage() {
       )}
 
       <Section
-        title={open ? `${formatRupees(outstanding(claim))} ${beforeBill ? 'estimated' : 'still due'}` : 'Claim closed'}
+        title={isOpen(claim.status) ? `${formatRupees(outstanding(claim))} ${beforeBill ? 'estimated' : 'still due'}` : 'Claim closed'}
         actions={open && claim.payments.length > 0 && <Button variant="ghost" size="sm" onClick={() => setDialog('close')}>Close without the rest</Button>}
       >
         <dl className="grid grid-cols-2 gap-4 p-4 text-sm sm:grid-cols-3 lg:grid-cols-4">
@@ -115,7 +117,7 @@ export default function ClaimPage() {
               {
                 header: 'Actions',
                 actions: true,
-                cell: (payment) => <Button variant="ghost" size="icon-sm" aria-label={`Remove payment ${payment.reference}`} onClick={() => setRemoving(payment)}><Trash2 /></Button>,
+                cell: (payment) => canEdit && <Button variant="ghost" size="icon-sm" aria-label={`Remove payment ${payment.reference}`} onClick={() => setRemoving(payment)}><Trash2 /></Button>,
               },
             ]}
           />

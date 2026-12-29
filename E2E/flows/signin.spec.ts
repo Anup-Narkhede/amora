@@ -7,7 +7,7 @@ test('signs in with the correct PIN', async ({ page }) => {
 
 test('rejects a wrong PIN', async ({ page }) => {
   await signIn(page, '9999');
-  await expect(page.getByText('Invalid security PIN')).toBeVisible();
+  await expect(page.getByText('Wrong PIN for this person')).toBeVisible();
   await expect(page).toHaveURL(/\/login$/);
 });
 

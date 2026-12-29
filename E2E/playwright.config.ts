@@ -8,12 +8,13 @@ Object.assign(process.env, testEnv());
 
 export default defineConfig({
   testDir: './flows',
+  globalSetup: './reset-limits.ts',
   outputDir: './test-results',
   // `next dev` compiles each page on first visit, so allow for a slow first load.
   timeout: 90_000,
   expect: { timeout: 20_000 },
   fullyParallel: true,
-  workers: 3,
+  workers: 6,
   reporter: [['list']],
   use: {
     ...devices['Desktop Chrome'],

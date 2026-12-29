@@ -115,7 +115,7 @@ describe('billing', () => {
     const { data: billable } = await client.get(`patients/${ekta}/billable`);
     expect(billable.options).toHaveLength(2);
 
-    const input = { patientId: ekta, patientName: '', items: [{ description: 'Shirodhara', amount: 1500.55, therapyId: therapy.id }], amount: 1500.55, paymentMode: 'Cash' };
+    const input = { patientId: ekta, patientName: '', items: [{ description: 'Shirodhara', amount: 1500.55, therapyId: therapy.id }], paymentMode: 'Cash' };
     const { data } = await client.post('invoices', input);
     expect(data).toMatchObject({ settled: true, invoice: { invoiceNo: expect.stringMatching(/-003$/), amount: 1500.55, date: todayLocal() } });
     expect((await client.get(`patients/${ekta}`)).data.careStatus).toBe('Discharged (Bill Settled)');
@@ -128,7 +128,7 @@ describe('billing', () => {
   });
   it('saves nothing when part of a request fails', async () => {
     const { client, hospitalId } = await demoHospital();
-    const reply = await client.post('invoices', { patientId: 'missing', patientName: 'A', items: [], amount: 5, paymentMode: 'Cash' });
+    const reply = await client.post('invoices', { patientId: 'missing', patientName: 'A', items: [{ description: 'x', amount: 5 }], paymentMode: 'Cash' });
     expect(reply.status).toBe(404);
     expect(await prisma.invoice.count({ where: { hospitalId } })).toBe(2);
   });
@@ -149,4 +149,13 @@ it('settings keep the logo and the hospital’s name in step', async () => {
   await client.call('PUT', 'settings', { ...data, hospitalName: ' Renamed ' });
   expect((await client.get('settings')).data).toMatchObject({ hospitalName: 'Renamed', logoBase64: 'data:x' });
   expect(await client.call('PUT', 'settings', { ...data, phone: '' })).toMatchObject({ status: 400 });
+});
+
+it('GST is charged on the discounted price, kept with the bill, and left out of income', async () => {
+  const { client } = await demoHospital();
+  const items = [{ description: 'Spa', amount: 1000, gstRate: 18, sacCode: '9997' }, { description: 'Consultation', amount: 1000 }];
+  const { data } = await client.post('invoices', { patientName: 'A', items, discount: 200, paymentMode: 'Cash' });
+  expect(data.invoice).toMatchObject({ discount: 200, taxAmount: 162, amount: 1962, items: [{ taxable: 900, tax: 162, sacCode: '9997' }, { taxable: 900, tax: 0 }] });
+  expect((await client.get('income')).data[0]).toMatchObject({ amount: 1800 });
+  expect((await client.post('invoices', { patientName: 'A', items, discount: 2000, paymentMode: 'Cash' })).data.error).toContain('discount');
 });

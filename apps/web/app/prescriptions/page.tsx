@@ -11,6 +11,7 @@ import { patientStore } from '@/features/patients/store';
 import { PrescriptionDialog } from '@/features/prescriptions/components/prescription-dialog';
 import type { Prescription } from '@/features/prescriptions/logic';
 import { prescriptionStore } from '@/features/prescriptions/store';
+import { isPhysicianOrAdmin } from '@/features/session/logic';
 import { useSession } from '@/features/session/useSession';
 import { formatDate } from '@/lib/dates';
 import { useCollection } from '@/lib/hooks';
@@ -27,7 +28,9 @@ export default function PrescriptionsPage() {
   return (
     <Page>
       <PageHeader title="Prescriptions" description="Medicines issued to patients">
-        <Button disabled={patientsLoading} onClick={() => setCreating(true)}><FilePlus2 /> New prescription</Button>
+        {isPhysicianOrAdmin(session.user) && (
+          <Button disabled={patientsLoading} onClick={() => setCreating(true)}><FilePlus2 /> New prescription</Button>
+        )}
       </PageHeader>
       <Section title={`Issued (${prescriptions.length})`}>
         <DataTable

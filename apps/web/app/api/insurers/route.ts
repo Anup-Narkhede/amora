@@ -8,5 +8,5 @@ export const GET = readRoute(({ db, hospitalId }) => listInsurers(db, hospitalId
 export const POST = writeRoute(
   insurerInput,
   ({ db, hospitalId }, input) => addInsurer(db, hospitalId, input),
-  (user) => can(user, 'billing', 'view') || can(user, 'opd', 'edit')
+  (user) => can(user, 'billing', 'edit') || can(user, 'opd', 'edit')
 );

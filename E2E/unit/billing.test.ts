@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildInvoice, invoicesBetween, invoiceTotal, therapyOptions, totalBilled, totalCollected } from '@/features/billing/logic';
+import { buildInvoice, invoicesBetween, priceItems, therapyOptions, totalBilled, totalCollected } from '@/features/billing/logic';
+import { gstCsv, gstSummary, splitGst } from '@/features/billing/gst';
 import type { Therapy } from '@/features/ipd/types';
 import { patient } from '../fixtures/records';
 
@@ -9,13 +10,27 @@ const therapy = (overrides: Partial<Therapy> = {}): Therapy => ({
 });
 const care = (therapies: Therapy[] = []) => ({ vitals: [], diets: [], soapNotes: [], therapies });
 
-describe('invoiceTotal', () => {
-  it('adds the amounts', () => expect(invoiceTotal([{ description: 'a', amount: 300 }, { description: 'b', amount: 1200.5 }])).toBe(1500.5));
-  it('is 0 for no items', () => expect(invoiceTotal([])).toBe(0));
+describe('priceItems', () => {
+  const item = (amount: number, gstRate?: number) => ({ description: 'x', amount, gstRate });
+  it('adds prices, exempt by default', () =>
+    expect(priceItems([item(300), item(1200.5)])).toMatchObject({ subtotal: 1500.5, taxAmount: 0, amount: 1500.5 }));
+  it('adds GST to each line at its own rate', () =>
+    expect(priceItems([item(1000, 5), item(1000, 18), item(500)])).toMatchObject({ taxAmount: 230, amount: 2730 }));
+  it('takes a discount off before GST, shared by price', () => {
+    const bill = priceItems([item(1000, 18), item(500)], 300);
+    expect(bill.items.map((line) => line.taxable)).toEqual([800, 400]);
+    expect(bill).toMatchObject({ discount: 300, taxAmount: 144, amount: 1344 });
+  });
+  it('never loses a paisa to rounding', () => {
+    const bill = priceItems([item(10), item(10), item(10)], 10);
+    expect(bill.items.reduce((sum, line) => sum + line.taxable, 0)).toBeCloseTo(20, 10);
+    expect(bill.amount).toBe(20);
+  });
+  it('is zero for no items', () => expect(priceItems([]).amount).toBe(0));
 });
 
 describe('buildInvoice', () => {
-  const input = { patientName: ' Walk In ', items: [{ description: 'Nasya', amount: 700 }], amount: 700, paymentMode: 'Cash' };
+  const input = { patientName: ' Walk In ', items: [{ description: 'Nasya', amount: 700 }], paymentMode: 'Cash' };
   it('numbers and dates the invoice', () => {
     const first = buildInvoice(input, [], NOW);
     expect(first).toMatchObject({ invoiceNo: 'INV-2026-001', date: '2026-12-29', patientName: 'Walk In', serviceName: 'Nasya', amount: 700 });
@@ -23,11 +38,12 @@ describe('buildInvoice', () => {
   });
   it('links a registered patient', () =>
     expect(buildInvoice({ ...input, patient: patient() }, [], NOW)).toMatchObject({ patientId: 'pat-1', patientName: 'Ramesh Patil' }));
-  it('describes an amount entered without items', () =>
-    expect(buildInvoice({ ...input, items: [] }, [], NOW).items).toEqual([{ description: 'Clinical & Therapy Charges', amount: 700 }]));
-  it('needs a name and a positive amount', () => {
+  it('needs a name, a price and a sensible discount', () => {
     expect(() => buildInvoice({ ...input, patientName: ' ' }, [], NOW)).toThrow('patient');
-    for (const amount of [0, -5, NaN]) expect(() => buildInvoice({ ...input, amount }, [], NOW)).toThrow('positive amount');
+    expect(() => buildInvoice({ ...input, items: [] }, [], NOW)).toThrow('with a price');
+    expect(() => buildInvoice({ ...input, items: [{ description: 'x', amount: 0 }] }, [], NOW)).toThrow('with a price');
+    for (const discount of [-1, 700, 900]) expect(() => buildInvoice({ ...input, discount }, [], NOW)).toThrow('discount');
+    expect(() => buildInvoice({ ...input, items: [{ description: 'x', amount: 1, gstRate: 7 }] }, [], NOW)).toThrow('GST');
   });
 });
 
@@ -40,7 +56,7 @@ describe('therapyOptions', () => {
 });
 
 it('totals: billed counts every bill, collected only the money received', () => {
-  const invoice = buildInvoice({ patientName: 'A', items: [], amount: 0.1, paymentMode: 'Cash' }, [], NOW);
+  const invoice = buildInvoice({ patientName: 'A', items: [{ description: 'x', amount: 0.1 }], paymentMode: 'Cash' }, [], NOW);
   expect(totalBilled([invoice, { ...invoice, amount: 0.2 }])).toBeCloseTo(0.3);
   const insured = { ...invoice, amount: 1000, insuranceAmount: 800, insuranceReceived: 300 };
   expect(totalBilled([insured])).toBe(1000);
@@ -49,7 +65,7 @@ it('totals: billed counts every bill, collected only the money received', () => 
 });
 
 it('invoicesBetween includes both days and leaves empty ends open', () => {
-  const make = (date: string) => ({ ...buildInvoice({ patientName: 'A', items: [], amount: 1, paymentMode: 'Cash' }, [], NOW), date });
+  const make = (date: string) => ({ ...buildInvoice({ patientName: 'A', items: [{ description: 'x', amount: 1 }], paymentMode: 'Cash' }, [], NOW), date });
   const all = ['2026-12-01', '2026-12-15', '2026-12-31'].map(make);
   const dates = (from: string, to: string) => invoicesBetween(all, from, to).map((invoice) => invoice.date);
   expect(dates('2026-12-01', '2026-12-15')).toEqual(['2026-12-01', '2026-12-15']);
@@ -58,7 +74,7 @@ it('invoicesBetween includes both days and leaves empty ends open', () => {
 });
 
 describe('an insured bill', () => {
-  const input = { patientName: 'A', items: [], amount: 1000, paymentMode: 'Cash' };
+  const input = { patientName: 'A', items: [{ description: 'x', amount: 1000 }], paymentMode: 'Cash' };
   it('splits between insurer and patient', () => {
     expect(buildInvoice({ ...input, insuranceAmount: 800 }, [], NOW)).toMatchObject({ status: 'INSURANCE', insuranceAmount: 800, paymentMode: 'Cash' });
     expect(buildInvoice({ ...input, insuranceAmount: 1000 }, [], NOW).paymentMode).toBe('Insurance');
@@ -66,4 +82,26 @@ describe('an insured bill', () => {
   });
   it('cannot claim more than the bill', () =>
     expect(() => buildInvoice({ ...input, insuranceAmount: 1001 }, [], NOW)).toThrow("can't be more"));
+});
+
+describe('the GST report', () => {
+  const bill = (patientName: string, items: { description: string; amount: number; gstRate?: number }[], discount = 0) =>
+    buildInvoice({ patientName, items, discount, paymentMode: 'Cash' }, [], NOW);
+  const invoices = [
+    bill('A', [{ description: 'Consultation', amount: 500 }, { description: 'Oil, "special"', amount: 100, gstRate: 5 }]),
+    bill('=HYPERLINK("x")', [{ description: 'Spa', amount: 999.99, gstRate: 5 }]),
+  ];
+  it('groups sales by rate, and its GST equals the bills', () => {
+    const rows = gstSummary(invoices);
+    expect(rows).toMatchObject([{ gstRate: 0, taxable: 500, cgst: 0, invoices: 1 }, { gstRate: 5, taxable: 1099.99, invoices: 2 }]);
+    expect(rows[1].cgst + rows[1].sgst).toBeCloseTo(invoices[0].taxAmount + invoices[1].taxAmount, 10);
+  });
+  it('splits an odd paisa without losing it', () => expect(splitGst(0.05)).toEqual({ cgst: 0.03, sgst: 0.02 }));
+  it('exports safely for a spreadsheet', () => {
+    const csv = gstCsv(invoices);
+    expect(csv.split('\r\n')).toHaveLength(4);
+    expect(csv).toContain('"Oil, ""special"""');
+    // A name that looks like a formula must not run when the file is opened.
+    expect(csv).toContain(`"'=HYPERLINK(""x"")"`);
+  });
 });

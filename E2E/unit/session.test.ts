@@ -22,10 +22,7 @@ describe('can', () => {
     expect(can(nurse, 'rooms', 'edit')).toBe(false);
     expect(can(nurse, 'reports', 'view')).toBe(false);
   });
-  it('allows a missing permission unless a grant is required', () => {
-    expect(can(nurse, 'ipd', 'edit')).toBe(true);
-    expect(can(nurse, 'ipd', 'edit', { requireGrant: true })).toBe(false);
-  });
+  it('refuses when a permission is missing', () => expect(can(nurse, 'ipd', 'view')).toBe(false));
   it('denies when signed out', () => expect(can(null, 'rooms', 'view')).toBe(false));
 });
 

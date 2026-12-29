@@ -1,17 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
-  createStaff, formatPhysicianDisplay, formatStaffLabel, isValidPinFormat, therapistOptions, togglePermission,
+  createStaff, formatPhysicianDisplay, isValidPinFormat, pinProblem, signInLabel, therapistOptions, togglePermission,
 } from '@/features/staff/logic';
 import { staff } from '../fixtures/records';
 
-describe('formatStaffLabel', () => {
-  it.each([
-    [{ staffName: 'Anand', roleType: 'Therapist', credentials: 'GNM' }, 'Anand — Therapist (GNM)'],
-    [{ staffName: 'Dr. V', roleType: 'Doctor', credentials: 'Dr. V (BAMS)' }, 'Dr. V (BAMS) — Doctor'],
-    [{ staffName: 'Anand', roleType: 'Therapist' }, 'Anand — Therapist'],
-    [{}, 'Staff — Staff'],
-  ])('%j → %s', (input, expected) => expect(formatStaffLabel(input)).toBe(expected));
-});
+it('the sign-in list shows no registration numbers', () =>
+  expect(signInLabel({ staffName: 'Dr. V', roleType: 'Doctor' })).toBe('Dr. V (Doctor)'));
 
 describe('formatPhysicianDisplay', () => {
   it.each([
@@ -27,9 +21,12 @@ describe('formatPhysicianDisplay', () => {
   );
 });
 
-describe('PIN format', () => {
-  it.each([['1234', true], ['123456', true], ['123', false], ['1234567', false], ['12a4', false], ['', false]])(
+describe('PINs', () => {
+  it.each([['1234', true], ['1234567890', true], ['123', false], ['12a4', false], ['', false]])(
     'isValidPinFormat(%j) → %s', (pin, expected) => expect(isValidPinFormat(pin)).toBe(expected));
+  it.each(['483920', '19283746', ' 730184 '])('accepts %j as a new PIN', (pin) => expect(pinProblem(pin)).toBeNull());
+  it.each(['12345', '1234', '123456', '654321', '000000', '777777', '121212', '123123', '12345678901', 'abcdef', ''])(
+    'refuses %j as a new PIN', (pin) => expect(pinProblem(pin)).not.toBeNull());
 });
 
 describe('togglePermission', () => {

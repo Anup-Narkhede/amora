@@ -3,8 +3,6 @@ import { newId } from '@/lib/ids';
 import type { Area, Permission } from '../session/types';
 import type { Staff } from './types';
 
-export const DEFAULT_PIN = '1234';
-
 export const DEFAULT_PERMISSIONS: Record<Area, Permission> = {
   opd: { view: true, edit: true },
   ipd: { view: true, edit: true },
@@ -21,6 +19,7 @@ const FALLBACK_THERAPISTS = ['Anand — Therapist (Therapy & Massage Unit)', 'Pr
 
 export type StaffInput = Pick<Staff, 'staffName' | 'roleType' | 'credentials'> &
   Partial<Pick<Staff, 'department' | 'phone'>>;
+export type NewStaff = StaffInput & { pin: string };
 
 export function createStaff(input: StaffInput): Staff {
   const staffName = input.staffName.trim();
@@ -38,6 +37,7 @@ export function createStaff(input: StaffInput): Staff {
     status: 'Active',
     permissions: DEFAULT_PERMISSIONS,
     isSetupAdmin: false,
+    isLocked: false,
   };
 }
 
@@ -53,11 +53,23 @@ export function setupAdmin(hospitalName: string): Staff {
     status: 'Active',
     permissions: DEFAULT_PERMISSIONS,
     isSetupAdmin: true,
+    isLocked: false,
   };
 }
 
+/** Looks like a PIN at all. Older PINs may be shorter than new ones must be. */
 export function isValidPinFormat(pin: string): boolean {
-  return /^\d{4,6}$/.test(pin.trim());
+  return /^\d{4,10}$/.test(pin.trim());
+}
+
+/** Why a new PIN isn't good enough, or null if it is. */
+export function pinProblem(pin: string): string | null {
+  const digits = pin.trim();
+  if (!/^\d{6,10}$/.test(digits)) return 'Choose a PIN of 6 to 10 digits.';
+  const steps = new Set([...digits].slice(1).map((digit, index) => Number(digit) - Number(digits[index])));
+  if (steps.size === 1 && [0, 1, -1].includes([...steps][0])) return 'That PIN is too easy to guess. Avoid repeats and runs such as 123456.';
+  if (/^(\d{1,3})\1+$/.test(digits)) return 'That PIN is too easy to guess. Avoid repeating the same digits.';
+  return null;
 }
 
 /** Turning edit on also turns view on. */
@@ -68,14 +80,8 @@ export function togglePermission(staff: Staff, area: Area, action: keyof Permiss
   return { ...staff, permissions: { ...DEFAULT_PERMISSIONS, ...staff.permissions, [area]: next } };
 }
 
-export function formatStaffLabel(staff: Partial<Staff>): string {
-  const name = String(staff.staffName || 'Staff').trim();
-  const role = String(staff.roleType || 'Staff').trim();
-  const detail = String(staff.credentials || staff.department || '').trim();
-  if (!detail) return `${name} — ${role}`;
-  if (detail.toLowerCase().startsWith(name.toLowerCase())) return `${detail} — ${role}`;
-  return `${name} — ${role} (${detail})`;
-}
+/** For the sign-in list, which people see before signing in: no registration numbers. */
+export const signInLabel = (staff: Pick<Staff, 'staffName' | 'roleType'>) => `${staff.staffName} (${staff.roleType})`;
 
 export function therapistOptions(staff: Staff[]): string[] {
   const options = staff

@@ -22,7 +22,7 @@ test('an insurance claim, from tagging the patient to money in the bank', async 
   await addTherapy(page, 'Shirodhara — ₹1500 (45 Mins)');
   await discharge(page, 'Ekta Tyagi');
   await page.getByRole('button', { name: 'New invoice' }).click();
-  await expect(dialog.getByLabel('Total (₹)')).toHaveValue('1500');
+  await expect(dialog.getByLabel('Bill total')).toContainText('₹1,500');
   await dialog.getByLabel('Star Health pays (₹)').fill('1200');
   await expect(dialog.getByText('Patient pays ₹300 now')).toBeVisible();
   await dialog.getByRole('button', { name: 'Save invoice' }).click();

@@ -6,5 +6,5 @@ import { writeRoute } from '@/lib/server/route';
 export const DELETE = writeRoute(
   nothing,
   ({ db, hospitalId, user, params }) => removePayment(db, { hospitalId, staffName: user.staffName }, params.id),
-  (user) => can(user, 'billing', 'view')
+  (user) => can(user, 'billing', 'edit')
 );

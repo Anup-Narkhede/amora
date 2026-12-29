@@ -6,7 +6,7 @@ const invoice = (hospitalId: string, date: string, description: string, amount: 
   return prisma.invoice.create({
     data: {
       id, hospitalId, invoiceNo: id, patientName: 'A', amount, status: 'PAID', paymentMode, date: toDbDate(date),
-      items: { create: [{ position: 0, description, amount }] },
+      items: { create: [{ position: 0, description, amount, taxable: amount }] },
     },
   });
 };

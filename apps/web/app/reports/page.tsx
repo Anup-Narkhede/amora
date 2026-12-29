@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { TextField } from '@/components/app/fields';
 import { Page, PageHeader, PageLoading, Section, StatCard } from '@/components/app/page';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { GstReport } from '@/features/billing/components/gst-report';
 import { IncomeAnalysis } from '@/features/billing/components/income-analysis';
 import { InvoiceTable } from '@/features/billing/components/invoice-table';
 import { invoicesBetween, totalBilled } from '@/features/billing/logic';
@@ -30,9 +31,11 @@ export default function ReportsPage() {
           <TabsList>
             <TabsTrigger value="analysis">Growth and analysis</TabsTrigger>
             <TabsTrigger value="invoices">Invoices by date</TabsTrigger>
+            <TabsTrigger value="gst">GST</TabsTrigger>
           </TabsList>
           <TabsContent value="analysis"><IncomeAnalysis entries={income.data} /></TabsContent>
           <TabsContent value="invoices"><InvoicesByDate invoices={invoices} /></TabsContent>
+          <TabsContent value="gst"><GstReport invoices={invoices} /></TabsContent>
         </Tabs>
       )}
     </Page>

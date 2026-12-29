@@ -1,4 +1,4 @@
-import { expect, openChart, row, signIn, signInToDashboard, test } from './helpers';
+import { choosePin, expect, openChart, row, signIn, signInToDashboard, test } from './helpers';
 
 test('books and completes an appointment', async ({ page }) => {
   await signInToDashboard(page);
@@ -102,6 +102,7 @@ test('a new staff member signs in with a changed PIN and only sees what they may
   await dialog.getByLabel('Full name').fill('Sunita Rao');
   await dialog.getByLabel('Role').selectOption('Therapist');
   await dialog.getByLabel('Qualification').fill('Certified');
+  await dialog.getByLabel('First PIN').fill('483920');
   await dialog.getByRole('button', { name: 'Add staff' }).click();
   await expect(row(page, 'Sunita Rao')).toBeVisible();
 
@@ -111,11 +112,12 @@ test('a new staff member signs in with a changed PIN and only sees what they may
   await page.getByRole('checkbox', { name: 'View kitchen' }).click();
   await page.getByRole('button', { name: 'Save permissions' }).click();
   await expect(page.getByText('Permissions saved for Sunita Rao.')).toBeVisible();
-  await page.getByLabel('New PIN').fill('4321');
+  await page.getByLabel('New PIN').fill('594038');
   await page.getByRole('button', { name: 'Change PIN' }).click();
   await expect(page.getByText('PIN changed for Sunita Rao.')).toBeVisible();
 
-  await signIn(page, '4321', 'Sunita Rao');
+  await signIn(page, '594038', 'Sunita Rao');
+  await choosePin(page, '594038', '730184');
   await expect(page.getByText('Welcome, Sunita Rao')).toBeVisible();
   const menu = page.getByRole('navigation', { name: 'Main' });
   await expect(menu.getByRole('link', { name: 'Rooms' })).toBeVisible();

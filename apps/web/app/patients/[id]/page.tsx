@@ -79,6 +79,9 @@ export default function PatientPage() {
           </>
         }
       >
+        {isPhysicianOrAdmin(session.user) && (
+          <Button asChild variant="ghost"><Link href={`/audit?patient=${patient.id}`}>Activity</Link></Button>
+        )}
         {isPendingSettlement(patient.careStatus) && can(session.user, 'billing', 'view') && (
           <Button asChild variant="outline"><Link href="/billing"><ReceiptIndianRupee /> Settle bill</Link></Button>
         )}

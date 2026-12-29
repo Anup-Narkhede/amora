@@ -8,5 +8,5 @@ export const GET = readRoute(({ db, hospitalId }) => listClaims(db, hospitalId),
 export const POST = writeRoute(
   claimInput,
   ({ db, hospitalId, user }, input) => requestApproval(db, { hospitalId, staffName: user.staffName }, input),
-  (user) => can(user, 'billing', 'view')
+  (user) => can(user, 'billing', 'edit')
 );

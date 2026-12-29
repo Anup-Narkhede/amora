@@ -5,7 +5,7 @@ export interface NewInvoice {
   patientId?: string;
   patientName: string;
   items: LineItem[];
-  amount: number;
+  discount?: number;
   insuranceAmount?: number;
   paymentMode: string;
 }

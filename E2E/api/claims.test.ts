@@ -13,7 +13,7 @@ async function insured() {
   const ekta = await setup.patientId('Ekta Tyagi');
   await client.call('PUT', `patients/${ekta}/insurance`, { insurerId: insurer.id, policyNo: 'POL-9', memberId: '', validUntil: '2027-01-31' });
   const bill = (insuranceAmount: number, amount = 1000) =>
-    client.post('invoices', { patientId: ekta, patientName: '', items: [{ description: 'Nasya', amount }], amount, insuranceAmount, paymentMode: 'Cash' });
+    client.post('invoices', { patientId: ekta, patientName: '', items: [{ description: 'Nasya', amount }], insuranceAmount, paymentMode: 'Cash' });
   const change = (overrides: object) => ({ status: 'SENT', insurerRef: '', approvedAmount: null, nextFollowUp: LATER, note: '', ...overrides });
   const pay = (amount: number, overrides: object = {}) => ({ amount, tds: 0, reference: 'UTR-1', date: TODAY, ...overrides });
   return { ...setup, insurer, ekta, bill, change, pay };
@@ -112,7 +112,7 @@ describe('a claim', () => {
   it('needs insurance, and stays inside the hospital', async () => {
     const { client, patientId, bill } = await insured();
     const santosh = await patientId('Santosh Raskar');
-    const input = { patientId: santosh, patientName: '', items: [], amount: 100, insuranceAmount: 50, paymentMode: 'Cash' };
+    const input = { patientId: santosh, patientName: '', items: [{ description: 'x', amount: 100 }], insuranceAmount: 50, paymentMode: 'Cash' };
     expect((await client.post('invoices', input)).data.error).toContain("Add the patient's insurance");
     expect((await client.get('invoices')).data).toHaveLength(2); // nothing half-saved
     const { data: made } = await bill(800);

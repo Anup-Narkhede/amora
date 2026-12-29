@@ -16,6 +16,7 @@ const PAGES: [path: string, heading: string][] = [
   ['/treatments', 'Treatments'],
   ['/staff', 'Staff'],
   ['/staff-access', 'Staff access'],
+  ['/audit', 'Activity log'],
   ['/settings', 'Settings'],
   ['/patients/UHID-2026-0001', 'Ekta Tyagi'],
   ['/ipd/UHID-2026-0001', 'Ekta Tyagi'],

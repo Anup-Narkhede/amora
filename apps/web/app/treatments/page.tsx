@@ -8,6 +8,7 @@ import { SelectField, TextAreaField, TextField } from '@/components/app/fields';
 import { FormDialog } from '@/components/app/form-dialog';
 import { Page, PageHeader, PageLoading, Section } from '@/components/app/page';
 import { Button } from '@/components/ui/button';
+import { GST_OPTIONS } from '@/features/billing/components/gst-options';
 import { can } from '@/features/session/logic';
 import { useSession } from '@/features/session/useSession';
 import type { Treatment } from '@/features/treatments/logic';
@@ -57,6 +58,7 @@ export default function TreatmentsPage() {
             },
             { header: 'Category', cell: (item) => item.category },
             { header: 'Duration', cell: (item) => item.duration },
+            { header: 'GST', cell: (item) => (item.gstRate > 0 ? `${item.gstRate}%` : 'Exempt') },
             { header: 'Price', align: 'right', cell: (item) => <span className="whitespace-nowrap tabular-nums">{formatRupees(item.price)}</span> },
             {
               header: 'Actions',
@@ -86,19 +88,23 @@ export default function TreatmentsPage() {
 
 function AddTreatmentDialog({ onClose }: { onClose: () => void }) {
   const { save } = useAction();
-  const { values, bind } = useForm({ treatmentName: '', category: 'Panchakarma', price: '', duration: '45 Mins', description: '' });
+  const { values, bind } = useForm({ treatmentName: '', category: 'Panchakarma', price: '', duration: '45 Mins', description: '', gstRate: '0', sacCode: '' });
   return (
     <FormDialog
       title="Add treatment"
       submitLabel="Add treatment"
       onClose={onClose}
-      onSubmit={() => save(() => treatmentStore.create(values), (item) => `${item.treatmentName} added to the price list.`)}
+      onSubmit={() => save(() => treatmentStore.create({ ...values, gstRate: Number(values.gstRate) }), (item) => `${item.treatmentName} added to the price list.`)}
     >
       <TextField label="Name" required {...bind('treatmentName')} />
       <SelectField label="Category" options={CATEGORIES} {...bind('category')} />
       <div className="grid grid-cols-2 gap-4">
         <TextField label="Price (₹)" type="number" min={0} step="0.01" required {...bind('price')} />
         <TextField label="Duration" {...bind('duration')} />
+      </div>
+      <div className="grid grid-cols-2 gap-4">
+        <SelectField label="GST" options={GST_OPTIONS} {...bind('gstRate')} />
+        <TextField label="SAC code" hint="Printed on GST bills." {...bind('sacCode')} />
       </div>
       <TextAreaField label="Description" rows={2} {...bind('description')} />
     </FormDialog>

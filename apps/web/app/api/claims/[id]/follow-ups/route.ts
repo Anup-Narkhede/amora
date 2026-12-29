@@ -5,5 +5,5 @@ import { writeRoute } from '@/lib/server/route';
 export const POST = writeRoute(
   followUpInput,
   ({ db, hospitalId, user, params }, input) => addFollowUp(db, { hospitalId, staffName: user.staffName }, params.id, input),
-  (user) => can(user, 'billing', 'view')
+  (user) => can(user, 'billing', 'edit')
 );

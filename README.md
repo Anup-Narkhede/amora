@@ -12,7 +12,8 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000 and sign in with any staff profile. The demo PIN is `1234`.
+Open http://localhost:3000 and sign in with any staff profile. The demo PIN is `1234`; everyone you add
+yourself gets a longer one. **To put it online, follow [DEPLOY.md](DEPLOY.md).**
 
 The first run creates `apps/web/.env`, the database and demo data. The database keeps running in the
 background after you stop the app.
@@ -21,6 +22,8 @@ background after you stop the app.
 |---|---|
 | `npm run db:start` | Starts the database and applies any new table changes |
 | `npm run db:sample` | Adds a separate hospital with made-up invoices and insurance claims, to try the reports and follow-ups |
+| `npm run backup create` | Saves an encrypted backup in `apps/web/backups`. Starting the database does this once a day. |
+| `npm run backup check <file>` | Restores a backup into a temporary database and compares every record |
 | `npm run db:stop` | Stops the database. Your data is kept. |
 | `npm run db:reset` | **Deletes all local data** and starts again with demo data |
 
@@ -37,7 +40,7 @@ npx playwright install chromium
 | Command | What it checks |
 |---|---|
 | `npm run test:unit` | Each rule: given input, expected output |
-| `npm run test:api` | The API and database: saving, permissions, and people acting at the same moment |
+| `npm run test:api` | The API and database: saving, permissions, people acting at the same moment, attacks, and backups |
 | `npm run test:e2e` | Full journeys in a real browser, on desktop, tablet and phone, plus accessibility |
 | `npm test` | All three |
 | `npm run typecheck` | Types |
@@ -63,6 +66,7 @@ apps/web/
   prisma/           Tables and migrations
 E2E/                unit/  api/  flows/  fixtures/
 scripts/db.mjs      Runs the local database
+DEPLOY.md           Steps for going online
 ```
 
 A change travels: **page → store → API route → server → database**.
@@ -86,6 +90,27 @@ with a reason. "Insurer says paid" is still open: it's their word, not money rec
 - Income counts an insurer's share on the day it arrives, never when the bill is made.
 - An open claim has a reminder date. Due ones show on the dashboard and under Insurance claims.
 - The app writes the reminder email. You send it from your own email app, then record it.
+
+## Security
+
+- **Sign-in:** five wrong PINs lock that person for 15 minutes. New PINs have 6 to 10 digits, and people
+  change a PIN that someone else chose. 20 minutes without use signs them out.
+- **New devices** need the hospital's code once. It's under Settings. While developing, all hospitals are listed.
+- **Permissions** are checked on the server for every request. Anything not granted is refused.
+- **Activity log:** who opened a patient's record, and every change, sign-in and refusal. The database
+  itself refuses to edit or delete entries. Doctors and administrators can read it.
+- **Backups** are encrypted with `BACKUP_KEY` in `apps/web/.env`. Without that key they can't be opened.
+
+## GST
+
+Each treatment has a GST rate and SAC code, "Exempt" to begin with. A discount comes off before GST. Reports
+count income without GST, because that money is owed to the government. **Reports → GST** has the month's
+totals and a file for the accountant. Ask the accountant which services are exempt.
+
+## Licenses (only if you sell this app)
+
+Off unless `LICENSE_PUBLIC_KEY` is set. Then each hospital gets a 30-day trial, and afterwards needs a key
+or becomes read-only. `scripts/license.ts` makes the keys; only the holder of the private key can.
 
 ## Changing the look
 

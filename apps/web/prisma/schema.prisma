@@ -47,6 +47,8 @@ enum ProtocolStatus {
 /// Each hospital's data is separate. Every record below belongs to exactly one.
 model Hospital {
   id               String   @id
+  /// Typed once on each new device, so hospitals and staff aren't listed publicly.
+  code             String   @unique
   name             String
   city             String   @default("")
   phone            String   @default("")
@@ -80,23 +82,29 @@ model Hospital {
   insurers      Insurer[]
   policies      InsurancePolicy[]
   claims        Claim[]
+  auditEntries  AuditEntry[]
 }
 
 model Staff {
-  id           String   @id
-  hospitalId   String
-  staffName    String
-  roleType     String
-  credentials  String
-  department   String
-  phone        String   @default("")
-  status       String   @default("Active")
-  pinHash      String
-  permissions  Json
+  id             String    @id
+  hospitalId     String
+  staffName      String
+  roleType       String
+  credentials    String
+  department     String
+  phone          String    @default("")
+  status         String    @default("Active")
+  pinHash        String
+  mustChangePin  Boolean   @default(false)
+  failedSignIns  Int       @default(0)
+  lockedUntil    DateTime?
+  /// Raised to sign this person out everywhere.
+  sessionVersion Int       @default(1)
+  permissions    Json
   /// Created with the hospital so someone can sign in and add the real staff.
-  isSetupAdmin Boolean  @default(false)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  isSetupAdmin   Boolean   @default(false)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
 
@@ -273,6 +281,10 @@ model Treatment {
   price         Decimal  @db.Decimal(12, 2)
   duration      String
   description   String   @default("")
+  /// GST percentage. Zero for exempt healthcare.
+  gstRate       Decimal  @default(0) @db.Decimal(5, 2)
+  /// Service code printed on GST invoices.
+  sacCode       String   @default("")
   createdAt     DateTime @default(now())
 
   hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
@@ -364,6 +376,9 @@ model Invoice {
   patientName     String
   uhid            String?
   amount          Decimal  @db.Decimal(12, 2)
+  discount        Decimal  @default(0) @db.Decimal(12, 2)
+  /// GST, already included in the amount.
+  taxAmount       Decimal  @default(0) @db.Decimal(12, 2)
   /// The part claimed from an insurer. The patient paid the rest.
   insuranceAmount Decimal  @default(0) @db.Decimal(12, 2)
   status          String
@@ -387,6 +402,11 @@ model InvoiceItem {
   position    Int
   description String
   amount      Decimal @db.Decimal(12, 2)
+  /// The price after its share of any discount, before GST.
+  taxable     Decimal @default(0) @db.Decimal(12, 2)
+  gstRate     Decimal @default(0) @db.Decimal(5, 2)
+  tax         Decimal @default(0) @db.Decimal(12, 2)
+  sacCode     String  @default("")
 
   invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
 
@@ -488,4 +508,42 @@ model ClaimPayment {
   claim Claim @relation(fields: [claimId], references: [id], onDelete: Cascade)
 
   @@index([claimId])
+}
+
+enum AuditKind {
+  VIEW
+  CHANGE
+  SIGN_IN
+  SIGN_IN_FAILED
+  SIGN_OUT
+  DENIED
+}
+
+/// Who did what. A database rule stops entries from being changed or deleted.
+model AuditEntry {
+  id          String    @id @default(cuid())
+  hospitalId  String
+  kind        AuditKind
+  summary     String
+  staffId     String?
+  staffName   String
+  patientId   String?
+  patientName String?
+  recordId    String?
+  /// What was sent, without PINs.
+  details     Json?
+  ip          String    @default("")
+  createdAt   DateTime  @default(now())
+
+  hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+
+  @@index([hospitalId, createdAt])
+  @@index([hospitalId, patientId, createdAt])
+}
+
+/// Counts attempts per address, to slow down guessing.
+model Throttle {
+  key     String   @id
+  count   Int
+  resetAt DateTime
 }

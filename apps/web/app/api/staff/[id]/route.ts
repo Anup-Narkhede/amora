@@ -4,7 +4,7 @@ import { removeStaff, staffChange, updateStaff } from '@/features/staff/server';
 import { nothing } from '@/lib/server/fields';
 import { writeRoute } from '@/lib/server/route';
 
-const canEdit = (user: SessionUser) => can(user, 'staff', 'edit', { requireGrant: true });
+const canEdit = (user: SessionUser) => can(user, 'staff', 'edit');
 
 export const PATCH = writeRoute(
   staffChange,

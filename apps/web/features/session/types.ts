@@ -22,4 +22,6 @@ export interface Session {
   user: SessionUser;
   hospitalId: string;
   license: License;
+  /** Set after someone else chose the PIN. Nothing else works until it's changed. */
+  mustChangePin: boolean;
 }

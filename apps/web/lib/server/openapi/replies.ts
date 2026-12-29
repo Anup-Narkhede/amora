@@ -10,6 +10,8 @@ import type { Consultation, Patient } from '@/features/patients/types';
 import type { Prescription } from '@/features/prescriptions/logic';
 import type { Room } from '@/features/rooms/types';
 import type { ScheduledTherapy } from '@/features/schedule/logic';
+import type { AuditPage } from '@/features/audit/types';
+import type { License } from '@/features/license/logic';
 import type { Session } from '@/features/session/types';
 import type { Facility } from '@/features/settings/logic';
 import type { Staff, StaffLogin } from '@/features/staff/types';
@@ -47,12 +49,8 @@ const permissions = z.record(text, z.strictObject({ view: z.boolean(), edit: z.b
 export const session = reply<Session>()('Session', 'Who is signed in', {
   hospitalId: text,
   user: z.strictObject({ id: text, staffName: text, roleType: text, credentials: text, permissions }),
-  license: z.strictObject({
-    tier: z.enum(['STARTER', 'MULTIPRO', 'ENTERPRISE']),
-    isValid: z.boolean(),
-    isExpired: z.boolean(),
-    statusMessage: text,
-  }),
+  license: z.strictObject({ isRequired: z.boolean(), isValid: z.boolean(), statusMessage: text }),
+  mustChangePin: z.boolean().describe('True until they replace a PIN someone else chose. Until then, only that is allowed.'),
 });
 
 export const hospital = reply<HospitalProfile>()('Hospital', 'A hospital to sign in to', { id: text, name: text, city: text });
@@ -60,13 +58,13 @@ export const hospital = reply<HospitalProfile>()('Hospital', 'A hospital to sign
 export const staffLogin = reply<StaffLogin>()('StaffLogin', 'A person who can sign in', { id: text, label: text, isSetupAdmin: z.boolean() });
 
 export const facility = reply<Facility>()('Settings', "The hospital's details, as printed on documents", {
-  hospitalName: text, city: text, tagline: text, address: text, phone: text, email: text, registrationNo: text, gstin: text,
+  hospitalName: text, city: text, code: text.describe('Typed on a new device before signing in there'), tagline: text, address: text, phone: text, email: text, registrationNo: text, gstin: text,
   primaryPhysician: text, logoBase64: text.optional(),
 });
 
 export const staff = reply<Staff>()('Staff', 'A member of staff. Their PIN is never sent.', {
   id: text, staffName: text, roleType: text, credentials: text, department: text, phone: text, status: text, permissions,
-  isSetupAdmin: z.boolean(),
+  isSetupAdmin: z.boolean(), isLocked: z.boolean().describe('Locked for a while after too many wrong PINs'),
 });
 
 const policy = z.strictObject({
@@ -124,6 +122,7 @@ export const admission = z.strictObject({ patient, room });
 
 export const treatment = reply<Treatment>()('Treatment', 'A service on the price list', {
   id: text, treatmentName: text, category: text, price: text.describe('Rupees, as text'), duration: text, description: text.optional(),
+  gstRate: z.number().describe('GST percentage'), sacCode: text,
 });
 export const inventoryItem = reply<InventoryItem>()('InventoryItem', 'A medicine in stock', {
   id: text, name: text, category: text, stockQuantity: z.number(), unit: text, unitPrice: money, reorderLevel: z.number(),
@@ -153,10 +152,14 @@ export const scheduledTherapy = reply<ScheduledTherapy>()('ScheduledTherapy', "A
   ),
 });
 
-const lineItem = z.strictObject({ description: text, amount: money, therapyId: text.optional() });
+const pricedItem = z.strictObject({
+  description: text, amount: money.describe('Rupees, before discount and GST'), taxable: money.describe('Rupees, after discount and before GST'),
+  gstRate: z.number(), tax: money, sacCode: text,
+});
 export const invoice = reply<Invoice>()('Invoice', 'A bill', {
   id: text, invoiceNo: text, patientId: text.optional(), patientName: text, uhid: text.optional(), serviceName: text,
-  items: z.array(lineItem).optional(), amount: money,
+  items: z.array(pricedItem), discount: money, taxAmount: money.describe('GST in rupees, included in the amount'),
+  amount: money.describe('Rupees to pay'),
   insuranceAmount: money.describe('Rupees claimed from an insurer. The patient paid the rest.'),
   insuranceReceived: money.describe('Rupees received from the insurer so far'),
   insuranceDue: money.describe('Rupees still expected from the insurer'),
@@ -171,11 +174,12 @@ export const billable = reply<BillableCare>()('BillableCare', 'What can be bille
   options: z.array(
     z.strictObject({
       id: text, name: text, rate: money, source: z.enum(['CATALOG', 'SCHEDULED_IPD', 'DIET_LOG']), therapyId: text.optional(), meta: text.optional(),
+      gstRate: z.number().optional(), sacCode: text.optional(),
     })
   ),
 });
 export const income = reply<IncomeEntry>()('Income', 'Money received on a day', {
-  date, amount: money, items: z.array(lineItem), paymentMode: text,
+  date, amount: money.describe('Rupees, without GST'), items: z.array(z.strictObject({ description: text, amount: money })), paymentMode: text,
   isInvoice: z.boolean().describe('False for a payment from an insurer, whose bill is a separate entry'),
 });
 
@@ -196,6 +200,20 @@ export const claimDetails = reply<ClaimDetails>()('ClaimDetails', 'A claim with 
   events: z.array(
     z.strictObject({ id: text, kind: z.enum(['UPDATE', 'EMAIL', 'CALL', 'PAYMENT']), note: text, staffName: text, time: text })
   ),
+});
+
+export const license = reply<License>()('License', 'Whether this hospital may make changes', {
+  isRequired: z.boolean(), isValid: z.boolean(), statusMessage: text,
+});
+
+export const auditPage = reply<AuditPage>()('ActivityPage', 'Entries of the activity log, newest first', {
+  entries: z.array(
+    z.strictObject({
+      id: text, kind: z.enum(['VIEW', 'CHANGE', 'SIGN_IN', 'SIGN_IN_FAILED', 'SIGN_OUT', 'DENIED']), summary: text, staffName: text,
+      patientId: text.nullable(), patientName: text.nullable(), details: z.unknown().describe('What was sent, without PINs'), ip: text, time: text,
+    })
+  ),
+  next: text.nullable().describe('Pass as "before" for older entries. Null at the end.'),
 });
 
 export const none = z.null();

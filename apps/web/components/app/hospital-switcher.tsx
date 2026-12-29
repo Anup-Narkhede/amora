@@ -9,16 +9,19 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { hospitalStore, lastHospital } from '@/features/hospitals/store';
+import { hospitalStore, knownHospitals, lastHospital } from '@/features/hospitals/store';
+import { useHospitals } from '@/features/hospitals/useHospitals';
+import { isPhysicianOrAdmin } from '@/features/session/logic';
 import type { Session } from '@/features/session/types';
 import { useSignOut } from '@/features/session/useSession';
 import { useFacility } from '@/features/settings/useFacility';
-import { useForm, useQuery } from '@/lib/hooks';
+import { useForm } from '@/lib/hooks';
 
 export function HospitalSwitcher({ session }: { session: Session }) {
   const facility = useFacility();
   const signOut = useSignOut();
-  const { data: hospitals } = useQuery(['hospitals'], hospitalStore.list, []);
+  const { hospitals } = useHospitals();
+  const canAdd = isPhysicianOrAdmin(session.user);
   const [adding, setAdding] = useState(false);
 
   /** Each hospital has its own staff, so switching asks for a new sign-in. */
@@ -57,12 +60,20 @@ export function HospitalSwitcher({ session }: { session: Session }) {
               </DropdownMenuItem>
             ))}
           </div>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={() => setAdding(true)}>
-            <Plus /> Add hospital
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <p className="px-2 py-1.5 text-xs text-muted-foreground">{session.license.statusMessage}</p>
+          {canAdd && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => setAdding(true)}>
+                <Plus /> Add hospital
+              </DropdownMenuItem>
+            </>
+          )}
+          {session.license.isRequired && (
+            <>
+              <DropdownMenuSeparator />
+              <p className="px-2 py-1.5 text-xs text-muted-foreground">{session.license.statusMessage}</p>
+            </>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
       {adding && <AddHospitalDialog onClose={() => setAdding(false)} onAdded={switchTo} />}
@@ -71,14 +82,18 @@ export function HospitalSwitcher({ session }: { session: Session }) {
 }
 
 function AddHospitalDialog({ onClose, onAdded }: { onClose: () => void; onAdded: (id: string) => Promise<void> }) {
-  const { values, bind } = useForm({ name: '', city: '', phone: '', address: '' });
+  const { values, bind } = useForm({ name: '', city: '', phone: '', address: '', pin: '' });
   return (
     <FormDialog
       title="Add hospital"
-      description="It starts empty with one administrator, whose PIN is 1234. You'll be signed out so you can sign in there."
+      description="It starts empty with one administrator, who uses the PIN you choose here once. You'll be signed out so you can sign in there."
       submitLabel="Add and switch"
       onClose={onClose}
-      onSubmit={async () => onAdded((await hospitalStore.create(values)).id)}
+      onSubmit={async () => {
+        const hospital = await hospitalStore.create(values);
+        knownHospitals.add(hospital);
+        await onAdded(hospital.id);
+      }}
     >
       <TextField label="Hospital name" required {...bind('name')} />
       <div className="grid gap-4 sm:grid-cols-2">
@@ -86,6 +101,7 @@ function AddHospitalDialog({ onClose, onAdded }: { onClose: () => void; onAdded:
         <TextField label="Phone" type="tel" {...bind('phone')} />
       </div>
       <TextAreaField label="Address" rows={2} {...bind('address')} />
+      <TextField label="First PIN for the administrator" required inputMode="numeric" maxLength={10} autoComplete="off" hint="6 to 10 digits. They must change it when they sign in." {...bind('pin')} />
     </FormDialog>
   );
 }

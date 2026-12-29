@@ -33,7 +33,9 @@ export default function BillingPage() {
         {can(session.user, 'reports', 'view') && (
           <Button asChild variant="outline"><Link href="/reports"><ChartColumn /> Growth and analysis</Link></Button>
         )}
-        <Button disabled={patientsLoading} onClick={() => setCreating(true)}><Plus /> New invoice</Button>
+        {can(session.user, 'billing', 'edit') && (
+          <Button disabled={patientsLoading} onClick={() => setCreating(true)}><Plus /> New invoice</Button>
+        )}
       </PageHeader>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         <StatCard label="Collected" value={formatRupees(totalCollected(invoices))} icon={IndianRupee} />

@@ -8,5 +8,5 @@ export const GET = readRoute(({ db, hospitalId, params }) => getClaim(db, hospit
 export const PATCH = writeRoute(
   claimChange,
   ({ db, hospitalId, user, params }, change) => updateClaim(db, { hospitalId, staffName: user.staffName }, params.id, change),
-  (user) => can(user, 'billing', 'view')
+  (user) => can(user, 'billing', 'edit')
 );

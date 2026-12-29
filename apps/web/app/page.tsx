@@ -71,7 +71,7 @@ export default function DashboardPage() {
           title={`Insurers to follow up today (${followUps.length})`}
           actions={<Button asChild variant="outline" size="sm"><Link href="/claims">All claims</Link></Button>}
         >
-          <ClaimTable label="Insurers to follow up today" claims={followUps} staffName={session.user.staffName} empty="" />
+          <ClaimTable label="Insurers to follow up today" claims={followUps} user={session.user} empty="" />
         </Section>
       )}
 

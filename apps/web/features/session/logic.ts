@@ -9,20 +9,10 @@ export function isPhysicianOrAdmin(user: Partial<SessionUser> | null | undefined
   return ['doctor', 'physician', 'bams', 'admin'].some((word) => role.includes(word));
 }
 
-/**
- * Whether the user may view or edit an area. Doctors and admins always may. For everyone else a
- * missing permission allows access, unless `requireGrant` asks for an explicit one.
- */
-export function can(
-  user: Partial<SessionUser> | null | undefined,
-  area: Area,
-  action: keyof Permission,
-  { requireGrant = false } = {}
-): boolean {
+/** Whether the user may view or change an area. Doctors and admins always may; others need permission. */
+export function can(user: Partial<SessionUser> | null | undefined, area: Area, action: keyof Permission): boolean {
   if (!user) return false;
-  if (isPhysicianOrAdmin(user)) return true;
-  const granted = user.permissions?.[area]?.[action];
-  return requireGrant ? granted === true : granted !== false;
+  return isPhysicianOrAdmin(user) || user.permissions?.[area]?.[action] === true;
 }
 
 export function formatSessionLabel(user: SessionUser | null): string {

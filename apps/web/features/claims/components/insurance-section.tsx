@@ -20,7 +20,8 @@ import { PolicyDialog } from './policy-dialog';
 /** The patient's insurance and claims, on their record. */
 export function InsuranceSection({ patient, session }: { patient: Patient; session: Session }) {
   const canClaim = can(session.user, 'billing', 'view');
-  const canEdit = canClaim || can(session.user, 'opd', 'edit');
+  const canBill = can(session.user, 'billing', 'edit');
+  const canEdit = canBill || can(session.user, 'opd', 'edit');
   const { data: insurers, loading } = useCollection(session.hospitalId, insurerStore);
   const { data: claims } = useCollection(canClaim ? session.hospitalId : null, claimStore);
   const { run } = useAction();
@@ -39,7 +40,7 @@ export function InsuranceSection({ patient, session }: { patient: Patient; sessi
           <div className="flex flex-wrap gap-2">
             {insurance ? (
               <>
-                {canClaim && !hasClaimWithoutBill && (
+                {canBill && !hasClaimWithoutBill && (
                   <Button variant="outline" size="sm" onClick={() => setDialog('approval')}>Request approval</Button>
                 )}
                 <Button variant="ghost" size="icon-sm" aria-label="Edit insurance" onClick={() => setDialog('policy')}><Pencil /></Button>
@@ -70,7 +71,7 @@ export function InsuranceSection({ patient, session }: { patient: Patient; sessi
       )}
       {own.length > 0 && (
         <div className="border-t">
-          <ClaimTable label="Claims for this patient" claims={own} staffName={session.user.staffName} empty="" />
+          <ClaimTable label="Claims for this patient" claims={own} user={session.user} empty="" />
         </div>
       )}
       {dialog === 'policy' && <PolicyDialog patient={patient} insurers={insurers} onClose={() => setDialog(null)} />}

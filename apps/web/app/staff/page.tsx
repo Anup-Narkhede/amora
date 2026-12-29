@@ -24,7 +24,7 @@ export default function StaffPage() {
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<Staff | null>(null);
   if (!session) return <PageLoading />;
-  const canEdit = can(session.user, 'staff', 'edit', { requireGrant: true });
+  const canEdit = can(session.user, 'staff', 'edit');
 
   return (
     <Page>
@@ -82,11 +82,10 @@ export default function StaffPage() {
 
 function AddStaffDialog({ onClose }: { onClose: () => void }) {
   const { save } = useAction();
-  const { values, bind } = useForm({ staffName: '', roleType: ROLES[0], credentials: '', department: '', phone: '' });
+  const { values, bind } = useForm({ staffName: '', roleType: ROLES[0], credentials: '', department: '', phone: '', pin: '' });
   return (
     <FormDialog
       title="Add staff"
-      description="They sign in with PIN 1234 until you change it under Staff access."
       submitLabel="Add staff"
       onClose={onClose}
       onSubmit={() => save(() => staffStore.create(values), (member) => `${member.staffName} added.`)}
@@ -98,6 +97,7 @@ function AddStaffDialog({ onClose }: { onClose: () => void }) {
         <TextField label="Department" {...bind('department')} />
         <TextField label="Phone" type="tel" autoComplete="off" {...bind('phone')} />
       </div>
+      <TextField label="First PIN" required inputMode="numeric" maxLength={10} autoComplete="off" hint="6 to 10 digits. Tell it to them privately. They must change it when they sign in." {...bind('pin')} />
     </FormDialog>
   );
 }

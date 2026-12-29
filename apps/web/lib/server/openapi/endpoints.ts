@@ -9,7 +9,9 @@ import * as panchakarma from '@/features/panchakarma/server';
 import * as patients from '@/features/patients/server';
 import * as prescriptions from '@/features/prescriptions/server';
 import * as rooms from '@/features/rooms/server';
-import { signInInput } from '@/features/session/server';
+import { auditQuery } from '@/features/audit/server';
+import { licenseInput } from '@/features/license/server';
+import { pinChangeInput, signInInput } from '@/features/session/input';
 import * as staff from '@/features/staff/server';
 import * as treatments from '@/features/treatments/server';
 import { isoDate } from '../fields';
@@ -43,18 +45,32 @@ const daily = group('Appointments and therapy');
 const stock = group('Rooms, treatments and stock');
 const money = group('Billing and income');
 const claim = group('Insurance claims');
+const system = group('System');
 
 /** Every API route. A test fails when one is missing or no longer exists. */
 export const endpoints: Endpoint[] = [
   signIn('GET', '/session', 'Who is signed in', replies.session.nullable(), { isPublic: true, details: 'Null when signed out.' }),
-  signIn('POST', '/session', 'Sign in', replies.none, { isPublic: true, body: signInInput, details: 'Sets a cookie that lasts 12 hours. Find the IDs with the two lists below.' }),
+  signIn('POST', '/session', 'Sign in', replies.none, { isPublic: true, body: signInInput, details: 'Sets a cookie that lasts 12 hours. Find the IDs with the two lists below. After 5 wrong PINs, that person is locked for 15 minutes.' }),
   signIn('DELETE', '/session', 'Sign out', replies.none, { isPublic: true }),
-  signIn('GET', '/hospitals', 'List hospitals', z.array(replies.hospital), { isPublic: true }),
+  signIn('POST', '/session/pin', 'Change your own PIN', replies.none, { body: pinChangeInput, details: 'Signs you out on every other device.' }),
+  signIn('GET', '/hospitals', 'Find a hospital by its code', z.array(replies.hospital), {
+    isPublic: true,
+    query: { code: { schema: z.string(), description: 'While developing, leave it out to list every hospital.' } },
+  }),
   signIn('GET', '/hospitals/{id}/staff', 'List who can sign in to a hospital', z.array(replies.staffLogin), { isPublic: true }),
 
-  setup('POST', '/hospitals', 'Add a hospital', replies.hospital, { body: hospitals.hospitalInput, details: 'It starts empty, with one administrator.' }),
+  setup('POST', '/hospitals', 'Add a hospital', replies.hospital, { body: hospitals.hospitalInput, details: 'It starts empty, with one administrator. Doctors and administrators only.' }),
   setup('GET', '/settings', "Get the hospital's details", replies.facility),
-  setup('PUT', '/settings', "Change the hospital's details", replies.facility, { body: hospitals.settingsInput }),
+  setup('PUT', '/settings', "Change the hospital's details", replies.facility, { body: hospitals.settingsInput, details: 'Doctors and administrators only.' }),
+  setup('PUT', '/license', 'Enter a license key', replies.license, { body: licenseInput, details: 'Doctors and administrators only.' }),
+  setup('GET', '/audit', 'Read the activity log', replies.auditPage, {
+    details: 'Doctors and administrators only.',
+    query: Object.fromEntries(
+      Object.entries({
+        kind: 'One kind of entry', staffId: 'One person', patientId: 'One patient', date: 'One day', before: 'Older than this',
+      }).map(([name, description]) => [name, { schema: auditQuery.shape[name as keyof typeof auditQuery.shape], description }])
+    ),
+  }),
   setup('GET', '/staff', 'List staff', z.array(replies.staff)),
   setup('POST', '/staff', 'Add a member of staff', replies.staff, { body: staff.staffInput }),
   setup('PATCH', '/staff/{id}', "Change someone's PIN or permissions", replies.staff, { body: staff.staffChange }),
@@ -66,7 +82,7 @@ export const endpoints: Endpoint[] = [
   patient('GET', '/patients/{id}/consultations', 'List consultations', z.array(replies.consultation)),
   patient('POST', '/patients/{id}/consultations', 'Add a consultation', replies.consultation, { body: patients.consultationInput, details: 'Doctors only.' }),
   patient('GET', '/prescriptions', 'List prescriptions', z.array(replies.prescription)),
-  patient('POST', '/prescriptions', 'Issue a prescription', replies.prescription, { body: prescriptions.prescriptionInput }),
+  patient('POST', '/prescriptions', 'Issue a prescription', replies.prescription, { body: prescriptions.prescriptionInput, details: 'Doctors only.' }),
 
   inpatient('POST', '/patients/{id}/admission', 'Admit a patient to a room', replies.admission, { body: ipd.admissionInput }),
   inpatient('DELETE', '/patients/{id}/admission', 'Discharge a patient', replies.patient, { details: 'Frees the bed and marks the bill as due.' }),
@@ -123,4 +139,6 @@ export const endpoints: Endpoint[] = [
   claim('POST', '/claims/{id}/payments', 'Record money received', replies.claimDetails, { body: claims.paymentInput, details: 'Settles the claim once nothing is due.' }),
   claim('POST', '/claims/{id}/close', 'Close a claim without the full amount', replies.claimDetails, { body: claims.closeInput }),
   claim('DELETE', '/claim-payments/{id}', 'Remove a payment entered by mistake', replies.claimDetails),
+
+  system('GET', '/health', 'Check that the app and database work', z.strictObject({ ok: z.literal(true) }), { isPublic: true }),
 ];

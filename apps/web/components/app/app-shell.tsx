@@ -1,18 +1,22 @@
 'use client';
 
-import { LogOut, Menu, Search } from 'lucide-react';
+import { KeyRound, LogOut, Menu, Search } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { HospitalSwitcher } from '@/components/app/hospital-switcher';
 import { NAVIGATION } from '@/components/app/navigation';
+import { Section } from '@/components/app/page';
 import { ThemeToggle } from '@/components/app/theme-toggle';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
-import { can } from '@/features/session/logic';
+import { ChangePinForm } from '@/features/session/components/change-pin-form';
+import { can, isPhysicianOrAdmin } from '@/features/session/logic';
 import type { Session } from '@/features/session/types';
+import { useIdleSignOut } from '@/features/session/useIdleSignOut';
 import { useCurrentSession, useSignOut } from '@/features/session/useSession';
 import { cn } from '@/lib/utils';
 
@@ -21,7 +25,20 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const session = useCurrentSession();
   const [menuOpen, setMenuOpen] = useState(false);
+  useIdleSignOut(Boolean(session) && pathname !== '/login');
   if (pathname === '/login' || pathname === '/api-docs' || !session) return <main>{children}</main>;
+
+  if (session.mustChangePin) {
+    return (
+      <main className="grid min-h-dvh place-items-center bg-accent/40 p-4">
+        <div className="w-full max-w-sm">
+          <Section title="Choose your own PIN" description="Someone else set your PIN. Change it so only you know it." padded>
+            <ChangePinForm />
+          </Section>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <div className="flex min-h-dvh">
@@ -97,6 +114,7 @@ function SidebarContent({ session, pathname, onNavigate }: {
 }) {
   const signOut = useSignOut();
   const { user } = session;
+  const [changingPin, setChangingPin] = useState(false);
   const isCurrent = (href: string) =>
     href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`) || (href === '/patients' && pathname.startsWith('/ipd/'));
 
@@ -107,7 +125,7 @@ function SidebarContent({ session, pathname, onNavigate }: {
       </div>
       <nav aria-label="Main" className="flex flex-1 flex-col gap-5 overflow-y-auto p-3">
         {NAVIGATION.map(({ heading, items }) => {
-          const visible = items.filter((item) => !item.area || can(user, item.area, 'view'));
+          const visible = items.filter((item) => (!item.area || can(user, item.area, 'view')) && (!item.adminOnly || isPhysicianOrAdmin(user)));
           if (visible.length === 0) return null;
           return (
             <div key={heading}>
@@ -134,11 +152,22 @@ function SidebarContent({ session, pathname, onNavigate }: {
           );
         })}
       </nav>
-      <div className="flex items-center gap-2 border-t p-3">
+      {changingPin && (
+        <Dialog open onOpenChange={(open) => !open && setChangingPin(false)}>
+          <DialogContent aria-describedby="">
+            <DialogHeader><DialogTitle>Change my PIN</DialogTitle></DialogHeader>
+            <ChangePinForm onDone={() => setChangingPin(false)} />
+          </DialogContent>
+        </Dialog>
+      )}
+      <div className="flex items-center gap-1 border-t p-3">
         <div className="min-w-0 flex-1 text-sm">
           <p className="truncate font-medium">{user.staffName}</p>
           <p className="truncate text-xs text-muted-foreground">{user.roleType}</p>
         </div>
+        <Button variant="ghost" size="icon" aria-label="Change my PIN" onClick={() => setChangingPin(true)}>
+          <KeyRound />
+        </Button>
         <Button variant="ghost" size="icon" aria-label="Sign out" onClick={() => void signOut()}>
           <LogOut />
         </Button>

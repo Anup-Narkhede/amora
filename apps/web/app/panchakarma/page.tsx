@@ -13,6 +13,7 @@ import { panchakarmaStore } from '@/features/panchakarma/store';
 import { PatientSelect } from '@/features/patients/components/patient-select';
 import { patientStore } from '@/features/patients/store';
 import type { Patient } from '@/features/patients/types';
+import { can } from '@/features/session/logic';
 import { useSession } from '@/features/session/useSession';
 import { therapistOptions } from '@/features/staff/logic';
 import { staffStore } from '@/features/staff/store';
@@ -38,11 +39,14 @@ export default function PanchakarmaPage() {
   const { run, pending } = useAction();
   const [assigning, setAssigning] = useState(false);
   if (!session) return <PageLoading />;
+  const canEdit = can(session.user, 'ipd', 'edit');
 
   return (
     <Page>
       <PageHeader title="Panchakarma" description="Therapy courses and their progress">
-        <Button disabled={patientsLoading} onClick={() => setAssigning(true)}><Plus /> Assign therapy</Button>
+        {canEdit && (
+          <Button disabled={patientsLoading} onClick={() => setAssigning(true)}><Plus /> Assign therapy</Button>
+        )}
       </PageHeader>
       <Section title={`Therapy courses (${protocols.length})`}>
         <DataTable
@@ -86,7 +90,7 @@ export default function PanchakarmaPage() {
               header: 'Actions',
               actions: true,
               cell: (item) =>
-                item.status !== 'COMPLETED' && (
+                canEdit && item.status !== 'COMPLETED' && (
                   <Button
                     variant="outline"
                     size="sm"

@@ -10,6 +10,8 @@ export interface Staff {
   status: string;
   permissions: Permissions;
   isSetupAdmin: boolean;
+  /** Locked for a while after too many wrong PINs. */
+  isLocked: boolean;
 }
 
 /** What the login page may show before anyone has signed in. */

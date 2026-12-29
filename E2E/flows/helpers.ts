@@ -41,6 +41,15 @@ export async function signInToDashboard(page: Page) {
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
 }
 
+/** The form shown when someone else chose your PIN. */
+export async function choosePin(page: Page, current: string, next: string) {
+  await expect(page.getByRole('heading', { name: 'Choose your own PIN' })).toBeVisible();
+  await page.getByLabel('Current PIN').fill(current);
+  await page.getByLabel(/^New PIN(?! again)/).fill(next);
+  await page.getByLabel('New PIN again').fill(next);
+  await page.getByRole('button', { name: 'Change PIN' }).click();
+}
+
 export async function registerPatient(page: Page, name: string, gender = 'MALE') {
   await page.goto('/patients');
   await page.getByRole('button', { name: 'Register patient' }).click();

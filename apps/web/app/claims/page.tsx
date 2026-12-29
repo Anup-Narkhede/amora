@@ -11,6 +11,7 @@ import { InsurerDialog } from '@/features/claims/components/insurer-dialog';
 import { isFollowUpDue, isOpen, outstanding, owed, sortByUrgency, summariseInsurers } from '@/features/claims/logic';
 import { claimStore, insurerStore } from '@/features/claims/store';
 import type { Claim, Insurer } from '@/features/claims/types';
+import { can } from '@/features/session/logic';
 import { useSession } from '@/features/session/useSession';
 import { todayLocal } from '@/lib/dates';
 import { useCollection } from '@/lib/hooks';
@@ -33,7 +34,8 @@ export default function ClaimsPage() {
   const closed = claims.filter((claim) => !isOpen(claim.status));
   const summaries = new Map(summariseInsurers(claims, today).map((summary) => [summary.id, summary]));
   const rows = [...insurers].sort((a, b) => (summaries.get(b.id)?.owed ?? 0) - (summaries.get(a.id)?.owed ?? 0));
-  const { staffName } = session.user;
+  const { user } = session;
+  const canEdit = can(user, 'billing', 'edit');
 
   return (
     <Page>
@@ -59,7 +61,7 @@ export default function ClaimsPage() {
         </TabsList>
         <TabsContent value="due">
           <Section title="Follow up today" description="Most overdue first">
-            <ClaimTable label="Claims to follow up" claims={due} staffName={staffName} error={error} empty="Nothing to follow up today." />
+            <ClaimTable label="Claims to follow up" claims={due} user={user} error={error} empty="Nothing to follow up today." />
           </Section>
         </TabsContent>
         <TabsContent value="open">
@@ -67,7 +69,7 @@ export default function ClaimsPage() {
             <ClaimTable
               label="Open claims"
               claims={open}
-              staffName={staffName}
+              user={user}
               error={error}
               empty="No open claims. Add insurance on a patient's record, then choose how much the insurer pays when you make the bill."
             />
@@ -75,11 +77,11 @@ export default function ClaimsPage() {
         </TabsContent>
         <TabsContent value="closed">
           <Section title="Closed claims">
-            <ClaimTable label="Closed claims" claims={closed} staffName={staffName} error={error} empty="No closed claims yet." />
+            <ClaimTable label="Closed claims" claims={closed} user={user} error={error} empty="No closed claims yet." />
           </Section>
         </TabsContent>
         <TabsContent value="insurers">
-          <Section title="Insurers" actions={<Button variant="outline" size="sm" onClick={() => setEditing('new')}><Plus /> Add insurer</Button>}>
+          <Section title="Insurers" actions={canEdit && <Button variant="outline" size="sm" onClick={() => setEditing('new')}><Plus /> Add insurer</Button>}>
             <DataTable
               label="Insurers"
               rows={rows}
@@ -102,7 +104,7 @@ export default function ClaimsPage() {
                 {
                   header: 'Actions',
                   actions: true,
-                  cell: (insurer) => <Button variant="ghost" size="icon-sm" aria-label={`Edit ${insurer.name}`} onClick={() => setEditing(insurer)}><Pencil /></Button>,
+                  cell: (insurer) => canEdit && <Button variant="ghost" size="icon-sm" aria-label={`Edit ${insurer.name}`} onClick={() => setEditing(insurer)}><Pencil /></Button>,
                 },
               ]}
             />

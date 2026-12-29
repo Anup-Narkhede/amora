@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { DataTable } from '@/components/app/data-table';
 import { Button } from '@/components/ui/button';
+import { can } from '@/features/session/logic';
+import type { SessionUser } from '@/features/session/types';
 import { formatDate, parseDate, todayLocal } from '@/lib/dates';
 import { formatRupees } from '@/lib/money';
 import { cn } from '@/lib/utils';
@@ -15,15 +17,16 @@ import { EmailDialog } from './claim-dialogs';
 
 export const showDate = (isoDate: string) => formatDate(parseDate(`${isoDate}T12:00:00+05:30`)!);
 
-export function ClaimTable({ label, claims, staffName, loading = false, error, empty }: {
+export function ClaimTable({ label, claims, user, loading = false, error, empty }: {
   label: string;
   claims: Claim[];
-  staffName: string;
+  user: SessionUser;
   loading?: boolean;
   error?: string;
   empty: string;
 }) {
   const today = todayLocal();
+  const canEdit = can(user, 'billing', 'edit');
   const [emailing, setEmailing] = useState<Claim | null>(null);
   return (
     <>
@@ -79,13 +82,13 @@ export function ClaimTable({ label, claims, staffName, loading = false, error, e
             header: 'Actions',
             actions: true,
             cell: (claim) =>
-              isOpen(claim.status) && (
+              canEdit && isOpen(claim.status) && (
                 <Button variant="outline" size="sm" aria-label={`Email about ${claim.patientName}`} onClick={() => setEmailing(claim)}><Mail /> Email</Button>
               ),
           },
         ]}
       />
-      {emailing && <EmailDialog claim={emailing} staffName={staffName} onClose={() => setEmailing(null)} />}
+      {emailing && <EmailDialog claim={emailing} staffName={user.staffName} onClose={() => setEmailing(null)} />}
     </>
   );
 }

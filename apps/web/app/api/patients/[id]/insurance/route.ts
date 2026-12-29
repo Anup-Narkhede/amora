@@ -4,7 +4,7 @@ import type { SessionUser } from '@/features/session/types';
 import { nothing } from '@/lib/server/fields';
 import { writeRoute } from '@/lib/server/route';
 
-const canEdit = (user: SessionUser) => can(user, 'opd', 'edit') || can(user, 'billing', 'view');
+const canEdit = (user: SessionUser) => can(user, 'opd', 'edit') || can(user, 'billing', 'edit');
 
 export const PUT = writeRoute(
   policyInput,

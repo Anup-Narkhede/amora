@@ -1,5 +1,5 @@
 import {
-  BedDouble, CalendarDays, ChartColumn, ChefHat, ClipboardList, FileText, Leaf, LayoutDashboard, LockKeyhole,
+  BedDouble, CalendarDays, ChartColumn, ChefHat, ClipboardList, FileText, Leaf, LayoutDashboard, LockKeyhole, ScrollText,
   Pill, ReceiptIndianRupee, Settings, ShieldCheck, Tags, UserRoundCog, UsersRound, type LucideIcon,
 } from 'lucide-react';
 import type { Area } from '@/features/session/types';
@@ -9,6 +9,8 @@ export interface NavItem {
   href: string;
   icon: LucideIcon;
   area?: Area;
+  /** Doctors and administrators only. */
+  adminOnly?: boolean;
 }
 
 export const NAVIGATION: { heading: string; items: NavItem[] }[] = [
@@ -45,6 +47,7 @@ export const NAVIGATION: { heading: string; items: NavItem[] }[] = [
     items: [
       { label: 'Staff', href: '/staff', icon: UserRoundCog, area: 'staff' },
       { label: 'Staff access', href: '/staff-access', icon: LockKeyhole, area: 'staff' },
+      { label: 'Activity log', href: '/audit', icon: ScrollText, adminOnly: true },
       { label: 'Settings', href: '/settings', icon: Settings },
     ],
   },

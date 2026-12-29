@@ -35,4 +35,6 @@ export function cleanSettings(input: HospitalSettings): HospitalSettings {
 
 export interface Facility extends HospitalSettings {
   city: string;
+  /** Typed on a new device before staff can sign in there. */
+  code: string;
 }

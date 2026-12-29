@@ -5,9 +5,10 @@ import { newestFirst, type Db } from '@/lib/server/db';
 import { text } from '@/lib/server/fields';
 import { createTreatment, type Treatment } from './logic';
 
-const toTreatment = ({ hospitalId: _, createdAt: __, price, ...row }: TreatmentRow): Treatment => ({
+const toTreatment = ({ hospitalId: _, createdAt: __, price, gstRate, ...row }: TreatmentRow): Treatment => ({
   ...row,
   price: price.toString(),
+  gstRate: gstRate.toNumber(),
 });
 
 export async function listTreatments(db: Db, hospitalId: string): Promise<Treatment[]> {
@@ -20,6 +21,8 @@ export const treatmentInput = z.object({
   price: text,
   duration: text,
   description: text,
+  gstRate: z.number().default(0),
+  sacCode: text.default(''),
 });
 
 export async function addTreatment(db: Db, hospitalId: string, input: z.infer<typeof treatmentInput>) {

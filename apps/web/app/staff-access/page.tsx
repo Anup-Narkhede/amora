@@ -32,7 +32,7 @@ export default function StaffAccessPage() {
   const [chosenId, setChosenId] = useState('');
   const member = staff.find((item) => item.id === chosenId) ?? staff[0];
   if (!session || loading) return <PageLoading />;
-  const canEdit = can(session.user, 'staff', 'edit', { requireGrant: true });
+  const canEdit = can(session.user, 'staff', 'edit');
 
   return (
     <Page narrow>
@@ -117,7 +117,12 @@ function PinForm({ member, canEdit }: { member: Staff; canEdit: boolean }) {
   const { run, pending } = useAction();
   const [pin, setPin] = useState('');
   return (
-    <Section title="Sign-in PIN" padded>
+    <Section title="Sign-in PIN" description="Signs them out everywhere. They must choose their own PIN next time." padded>
+      {member.isLocked && (
+        <Alert variant="destructive" className="mb-4">
+          <AlertDescription>Locked for up to 15 minutes after too many wrong PINs. A new PIN unlocks it.</AlertDescription>
+        </Alert>
+      )}
       <form
         className="flex flex-wrap items-end gap-3"
         onSubmit={async (event) => {
@@ -126,13 +131,11 @@ function PinForm({ member, canEdit }: { member: Staff; canEdit: boolean }) {
         }}
       >
         <TextField
-          label="New PIN (4 to 6 digits)"
+          label="New PIN (6 to 10 digits)"
           className="w-48"
           inputMode="numeric"
           autoComplete="off"
-          pattern="\d{4,6}"
-          title="4 to 6 digits"
-          maxLength={6}
+          maxLength={10}
           required
           disabled={!canEdit}
           value={pin}

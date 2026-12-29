@@ -4,11 +4,12 @@ import { expect, signInToDashboard, test } from './helpers';
 
 const PAGES = [
   '/', '/patients', '/appointments', '/prescriptions', '/panchakarma', '/therapist', '/kitchen', '/rooms', '/billing', '/claims',
-  '/reports', '/inventory', '/treatments', '/staff', '/staff-access', '/settings', '/patients/UHID-2026-0001', '/ipd/UHID-2026-0001',
+  '/reports', '/inventory', '/treatments', '/staff', '/staff-access', '/audit', '/settings', '/patients/UHID-2026-0001', '/ipd/UHID-2026-0001',
 ];
 
 /** Contrast, labels, headings and roles, to WCAG 2.1 AA. */
 async function problems(page: Page): Promise<string[]> {
+  await page.waitForLoadState('networkidle'); // buttons fade in as their data arrives
   // Colours are only settled once fades have finished.
   await page.evaluate(() => Promise.allSettled(document.getAnimations().filter((item) => item.effect?.getTiming().iterations !== Infinity).map((item) => item.finished)));
   const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();

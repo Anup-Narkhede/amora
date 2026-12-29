@@ -36,7 +36,14 @@ function insurancePart({ insuranceAmount, claim }: Prisma.InvoiceGetPayload<{ in
 }
 
 function toInvoice(row: Prisma.InvoiceGetPayload<{ include: typeof withItems }>): Invoice {
-  const items = row.items.map(({ description, amount }) => ({ description, amount: amount.toNumber() }));
+  const items = row.items.map(({ description, sacCode, ...item }) => ({
+    description,
+    sacCode,
+    amount: item.amount.toNumber(),
+    taxable: item.taxable.toNumber(),
+    gstRate: item.gstRate.toNumber(),
+    tax: item.tax.toNumber(),
+  }));
   return {
     id: row.id,
     invoiceNo: row.invoiceNo,
@@ -45,6 +52,8 @@ function toInvoice(row: Prisma.InvoiceGetPayload<{ include: typeof withItems }>)
     uhid: row.uhid ?? undefined,
     serviceName: items.map((item) => item.description).join(' + '),
     items,
+    discount: row.discount.toNumber(),
+    taxAmount: row.taxAmount.toNumber(),
     amount: row.amount.toNumber(),
     ...insurancePart(row),
     status: row.status,
@@ -67,8 +76,8 @@ export async function getBillableCare(db: Db, hospitalId: string, patientId: str
 export const invoiceInput = z.object({
   patientId: text.optional(),
   patientName: text,
-  items: z.array(z.object({ description: text, amount: z.number().min(0), therapyId: text.optional() })).max(200),
-  amount: z.number(),
+  items: z.array(z.object({ description: text, amount: z.number().min(0), therapyId: text.optional(), gstRate: z.number().optional(), sacCode: text.optional() })).max(200),
+  discount: z.number().min(0).optional().describe('Rupees taken off before GST'),
   insuranceAmount: z.number().optional(),
   paymentMode: text,
 });
@@ -85,7 +94,7 @@ export async function addInvoice(
   const { hospitalId } = actor;
   const patient = patientId ? await getPatient(db, hospitalId, patientId) : undefined;
   const existing = await db.invoice.findMany({ where: { hospitalId }, select: { invoiceNo: true } });
-  const { items = [], serviceName: _, insuranceReceived: _received, insuranceDue: _due, date, ...invoice } = buildInvoice(
+  const { items, serviceName: _, insuranceReceived: _received, insuranceDue: _due, date, ...invoice } = buildInvoice(
     { ...input, patient },
     existing
   );
@@ -95,7 +104,7 @@ export async function addInvoice(
       ...invoice,
       hospitalId,
       date: toDbDate(date),
-      items: { create: items.map(({ description, amount }, position) => ({ description, amount, position })) },
+      items: { create: items.map(({ therapyId: _therapy, ...item }, position) => ({ ...item, position })) },
     },
     include: withItems,
   });
@@ -119,7 +128,11 @@ export async function addInvoice(
   return { invoice: toInvoice(await db.invoice.findUniqueOrThrow({ where: { id: row.id }, include: withItems })), settled };
 }
 
-/** Everything received: each bill's part paid by the patient, and each payment from an insurer. */
+/** The share of a bill that isn't GST. GST is collected for the government, so it isn't income. */
+const netShare = (amount: number, taxAmount: number) => (amount > 0 ? (amount - taxAmount) / amount : 1);
+const roundPaise = (amount: number) => Math.round(amount * 100) / 100;
+
+/** Everything received, without GST: each bill's part paid by the patient, and each payment from an insurer. */
 export async function listIncome(db: Db, hospitalId: string): Promise<IncomeEntry[]> {
   const [invoices, payments] = await Promise.all([
     listInvoices(db, hospitalId),
@@ -129,13 +142,19 @@ export async function listIncome(db: Db, hospitalId: string): Promise<IncomeEntr
     }),
   ]);
   return [
-    ...invoices.map(({ date, amount, insuranceAmount, items, paymentMode }) => ({
-      date, amount: amount - insuranceAmount, items: items ?? [], paymentMode, isInvoice: true,
+    ...invoices.map(({ date, amount, taxAmount, insuranceAmount, items, paymentMode }) => ({
+      date,
+      amount: roundPaise((amount - insuranceAmount) * netShare(amount, taxAmount)),
+      items: items.map(({ description, taxable }) => ({ description, amount: taxable })),
+      paymentMode,
+      isInvoice: true,
     })),
     ...payments.map(({ date, amount, claim }) => ({
       date: fromDbDate(date),
-      amount: amount.toNumber(),
-      items: (claim.invoice?.items ?? []).map((item) => ({ description: item.description, amount: item.amount.toNumber() })),
+      amount: roundPaise(
+        amount.toNumber() * (claim.invoice ? netShare(claim.invoice.amount.toNumber(), claim.invoice.taxAmount.toNumber()) : 1)
+      ),
+      items: (claim.invoice?.items ?? []).map((item) => ({ description: item.description, amount: item.taxable.toNumber() })),
       paymentMode: 'Insurance',
       isInvoice: false,
     })),

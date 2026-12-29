@@ -5,6 +5,17 @@ export interface LineItem {
   amount: number;
   /** The inpatient therapy this bills, if any. */
   therapyId?: string;
+  /** GST percentage. Zero for exempt healthcare. */
+  gstRate?: number;
+  sacCode?: string;
+}
+
+/** A line with its share of the discount and its GST worked out. */
+export interface PricedItem extends LineItem {
+  gstRate: number;
+  sacCode: string;
+  taxable: number;
+  tax: number;
 }
 
 export interface Invoice {
@@ -14,7 +25,11 @@ export interface Invoice {
   patientName: string;
   uhid?: string;
   serviceName: string;
-  items?: LineItem[];
+  items: PricedItem[];
+  discount: number;
+  /** GST, already included in the amount. */
+  taxAmount: number;
+  /** What has to be paid. */
   amount: number;
   /** The part claimed from an insurer. The patient paid the rest. */
   insuranceAmount: number;
@@ -32,6 +47,8 @@ export interface TherapyOption {
   id: string;
   name: string;
   rate: number;
+  gstRate?: number;
+  sacCode?: string;
   source: 'CATALOG' | 'SCHEDULED_IPD' | 'DIET_LOG';
   therapyId?: string;
   meta?: string;

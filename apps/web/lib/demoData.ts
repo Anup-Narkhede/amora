@@ -6,6 +6,9 @@ import type { HospitalSettings } from '@/features/settings/logic';
 import type { Staff } from '@/features/staff/types';
 import type { Treatment } from '@/features/treatments/logic';
 
+/** Only for demo data on your own computer. */
+export const DEMO_PIN = '1234';
+
 /** Sample records for a new local database. IDs are assigned when they're saved. */
 
 export const DEMO_PATIENTS: Pick<Patient, 'fullName' | 'uhid' | 'gender' | 'phone' | 'email'>[] = [
@@ -105,6 +108,8 @@ export const DEMO_TREATMENTS: Omit<Treatment, 'id'>[] = [
     price: '1200',
     duration: '60 Mins',
     description: 'Full body herbal oil massage followed by steam',
+    gstRate: 0,
+    sacCode: '',
   },
   {
     treatmentName: 'Shirodhara',
@@ -112,6 +117,8 @@ export const DEMO_TREATMENTS: Omit<Treatment, 'id'>[] = [
     price: '1500',
     duration: '45 Mins',
     description: 'Continuous stream of medicated oil on forehead',
+    gstRate: 0,
+    sacCode: '',
   },
   {
     treatmentName: 'Kati Basti',
@@ -119,6 +126,8 @@ export const DEMO_TREATMENTS: Omit<Treatment, 'id'>[] = [
     price: '800',
     duration: '30 Mins',
     description: 'Retaining warm medicated oil over lower back',
+    gstRate: 0,
+    sacCode: '',
   },
   {
     treatmentName: 'Naadi Pariksha / Consultation',
@@ -126,6 +135,8 @@ export const DEMO_TREATMENTS: Omit<Treatment, 'id'>[] = [
     price: '300',
     duration: '20 Mins',
     description: 'Pulse diagnosis and constitutional evaluation',
+    gstRate: 0,
+    sacCode: '',
   },
   {
     treatmentName: 'Janu Basti',
@@ -133,6 +144,8 @@ export const DEMO_TREATMENTS: Omit<Treatment, 'id'>[] = [
     price: '900',
     duration: '30 Mins',
     description: 'Targeted knee joint oil retention therapy',
+    gstRate: 0,
+    sacCode: '',
   },
 ];
 
@@ -159,12 +172,12 @@ export const DEMO_INVENTORY: Omit<InventoryItem, 'id'>[] = [
   },
 ];
 
-export const DEMO_INVOICES: Omit<Invoice, 'id' | 'insuranceAmount' | 'insuranceReceived' | 'insuranceDue'>[] = [
+export const DEMO_INVOICES: Omit<Invoice, 'id' | 'insuranceAmount' | 'insuranceReceived' | 'insuranceDue' | 'discount' | 'taxAmount'>[] = [
   {
     invoiceNo: 'INV-2026-001',
     patientName: 'Santosh Raskar',
     serviceName: 'Naadi Pariksha & Consultation',
-    items: [{ description: 'Naadi Pariksha & Consultation', amount: 300 }],
+    items: [{ description: 'Naadi Pariksha & Consultation', amount: 300, taxable: 300, gstRate: 0, tax: 0, sacCode: '' }],
     amount: 300,
     status: 'PAID',
     paymentMode: 'UPI',
@@ -174,7 +187,7 @@ export const DEMO_INVOICES: Omit<Invoice, 'id' | 'insuranceAmount' | 'insuranceR
     invoiceNo: 'INV-2026-002',
     patientName: 'Ekta Tyagi',
     serviceName: 'Shirodhara Therapy Session',
-    items: [{ description: 'Shirodhara Therapy Session', amount: 2500 }],
+    items: [{ description: 'Shirodhara Therapy Session', amount: 2500, taxable: 2500, gstRate: 0, tax: 0, sacCode: '' }],
     amount: 2500,
     status: 'PAID',
     paymentMode: 'Cash',

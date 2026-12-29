@@ -117,7 +117,7 @@ export function IncomeAnalysis({ entries }: { entries: IncomeEntry[] }) {
       </Section>
 
       <p className="text-xs text-muted-foreground">
-        Income is money received. Claims waiting for an insurer are added on the day they are paid.
+        Income is money received, without GST. Claims waiting for an insurer are added on the day they are paid.
       </p>
 
       <div className="grid items-start gap-6 lg:grid-cols-2">

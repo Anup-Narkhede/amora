@@ -53,7 +53,7 @@ async function addClaims() {
     const policyNo = `POL-${1000 + age * 7}`;
     await savePolicy(prisma, ID, patient.id, { insurerId: insurers.get(insurer)!, policyNo, memberId: '', validUntil: '' });
     const { invoice } = await addInvoice(prisma, actor, {
-      patientId: patient.id, patientName: name, amount: bill, insuranceAmount: share, paymentMode: 'Cash',
+      patientId: patient.id, patientName: name, insuranceAmount: share, paymentMode: 'Cash',
       items: [{ description: 'Panchakarma Therapy Package', amount: bill }],
     });
     const id = invoice.claimId!;
@@ -110,7 +110,7 @@ async function addInvoices() {
         status: 'PAID', paymentMode: PAYMENTS[Math.floor(random() * PAYMENTS.length)], date: toDbDate(date),
         createdAt: new Date(toDbDate(date).getTime() + index * 60_000),
       });
-      items.push({ invoiceId: id, position: 0, description, amount });
+      items.push({ invoiceId: id, position: 0, description, amount, taxable: amount });
     }
   }
   await prisma.invoice.createMany({ data: invoices });

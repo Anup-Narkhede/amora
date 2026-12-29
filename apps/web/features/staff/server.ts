@@ -6,7 +6,7 @@ import { text } from '@/lib/server/fields';
 import { hashPin } from '@/lib/server/pin';
 import { isPhysicianOrAdmin } from '../session/logic';
 import type { Permissions } from '../session/types';
-import { createStaff, DEFAULT_PERMISSIONS, DEFAULT_PIN, formatStaffLabel, isValidPinFormat } from './logic';
+import { createStaff, DEFAULT_PERMISSIONS, pinProblem, signInLabel } from './logic';
 import type { Staff, StaffLogin } from './types';
 
 /** The PIN is never sent to the browser. */
@@ -20,6 +20,7 @@ const toStaff = (row: StaffRow): Staff => ({
   status: row.status,
   permissions: row.permissions as Permissions,
   isSetupAdmin: row.isSetupAdmin,
+  isLocked: Boolean(row.lockedUntil && row.lockedUntil > new Date()),
 });
 
 export async function listStaff(db: Db, hospitalId: string): Promise<Staff[]> {
@@ -28,11 +29,17 @@ export async function listStaff(db: Db, hospitalId: string): Promise<Staff[]> {
 
 export async function listStaffLogins(db: Db, hospitalId: string): Promise<StaffLogin[]> {
   const rows = await db.staff.findMany({ where: { hospitalId }, orderBy: { createdAt: 'asc' } });
-  return rows.map((row) => ({ id: row.id, label: formatStaffLabel(toStaff(row)), isSetupAdmin: row.isSetupAdmin }));
+  return rows.map((row) => ({ id: row.id, label: signInLabel(row), isSetupAdmin: row.isSetupAdmin }));
 }
 
-export async function insertStaff(db: Db, hospitalId: string, staff: Staff, pin = DEFAULT_PIN): Promise<Staff> {
-  const { permissions, ...fields } = staff;
+/** `mustChangePin` makes the person choose their own at first sign-in. */
+export async function insertStaff(
+  db: Db,
+  hospitalId: string,
+  staff: Staff,
+  { pin, mustChangePin }: { pin: string; mustChangePin: boolean }
+): Promise<Staff> {
+  const { permissions, isLocked: _, ...fields } = staff;
   return toStaff(
     await db.staff.create({
       data: {
@@ -40,9 +47,16 @@ export async function insertStaff(db: Db, hospitalId: string, staff: Staff, pin 
         hospitalId,
         permissions: permissions as Prisma.InputJsonObject,
         pinHash: await hashPin(pin),
+        mustChangePin,
       },
     })
   );
+}
+
+export function requireGoodPin(pin: string): string {
+  const problem = pinProblem(pin);
+  if (problem) throw new AppError(problem);
+  return pin.trim();
 }
 
 export const staffInput = z.object({
@@ -51,10 +65,13 @@ export const staffInput = z.object({
   credentials: text,
   department: text,
   phone: text,
+  pin: text.describe('Their first PIN. They must change it when they sign in.'),
 });
 
-export const addStaff = (db: Db, hospitalId: string, input: z.infer<typeof staffInput>) =>
-  insertStaff(db, hospitalId, createStaff(input));
+export async function addStaff(db: Db, hospitalId: string, { pin, ...input }: z.infer<typeof staffInput>): Promise<Staff> {
+  const staff = createStaff(input);
+  return insertStaff(db, hospitalId, staff, { pin: requireGoodPin(pin), mustChangePin: true });
+}
 
 const areas = Object.keys(DEFAULT_PERMISSIONS) as (keyof typeof DEFAULT_PERMISSIONS)[];
 export const staffChange = z.union([
@@ -78,8 +95,14 @@ export async function updateStaff(
   if ('permissions' in change) {
     return toStaff(await db.staff.update({ where: { id }, data: { permissions: change.permissions } }));
   }
-  if (!isValidPinFormat(change.pin)) throw new AppError('Login PIN must be 4 to 6 digits.');
-  return toStaff(await db.staff.update({ where: { id }, data: { pinHash: await hashPin(change.pin) } }));
+  // Also unlocks them, and signs them out everywhere.
+  const pinHash = await hashPin(requireGoodPin(change.pin));
+  return toStaff(
+    await db.staff.update({
+      where: { id },
+      data: { pinHash, mustChangePin: true, failedSignIns: 0, lockedUntil: null, sessionVersion: { increment: 1 } },
+    })
+  );
 }
 
 /** Keeps at least one doctor or administrator, so the hospital can't be locked out. */

@@ -1,3 +1,4 @@
+import { generateKeyPairSync } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { createAppointment } from '@/features/appointments/logic';
 import { adjustStock, createInventoryItem, defaultExpiryDate } from '@/features/inventory/logic';
@@ -5,7 +6,7 @@ import { createProtocol, logDayCompleted } from '@/features/panchakarma/logic';
 import { blankMedication, createPrescription } from '@/features/prescriptions/logic';
 import { buildDays, buildSchedule } from '@/features/schedule/logic';
 import { cleanSettings, EMPTY_SETTINGS } from '@/features/settings/logic';
-import { licenseSignature, verifyLicense } from '@/features/license/logic';
+import { issueLicense, verifyLicense } from '@/features/license/server';
 import { createTreatment } from '@/features/treatments/logic';
 import { patient } from '../fixtures/records';
 
@@ -86,8 +87,9 @@ describe('buildDays', () => {
 });
 
 it('createTreatment needs a name and price', () => {
-  const input = { treatmentName: ' Nasya ', category: 'Panchakarma', price: '700', duration: '', description: '' };
-  expect(createTreatment(input)).toMatchObject({ treatmentName: 'Nasya', price: '700', duration: '45 Mins' });
+  const input = { treatmentName: ' Nasya ', category: 'Panchakarma', price: '700', duration: '', description: '', gstRate: 5, sacCode: ' 9993 ' };
+  expect(createTreatment(input)).toMatchObject({ treatmentName: 'Nasya', price: '700', duration: '45 Mins', gstRate: 5, sacCode: '9993' });
+  expect(() => createTreatment({ ...input, gstRate: 7 })).toThrow('GST');
   for (const price of ['', '-1', 'abc']) expect(() => createTreatment({ ...input, price })).toThrow('valid treatment');
 });
 
@@ -96,15 +98,37 @@ it('settings need a name, phone and address', () => {
   expect(cleanSettings({ ...EMPTY_SETTINGS, hospitalName: ' A ', phone: '1', address: 'x' }).hospitalName).toBe('A');
 });
 
-describe('verifyLicense', () => {
-  const now = new Date(2026, 11, 29);
-  const key = (expiry: string) => `HMS-MULTIPRO-${expiry}-AMORA-${licenseSignature('MULTIPRO', expiry, 'AMORA')}`;
-  it('treats no key as a trial', () => expect(verifyLicense(null, now)).toMatchObject({ isValid: true, statusMessage: 'Trial Subscription Active' }));
-  it('accepts a signed, current key', () => expect(verifyLicense(key('20271231'), now).isValid).toBe(true));
-  it('rejects expired, altered and malformed keys', () => {
-    expect(verifyLicense(key('20261201'), now).statusMessage).toContain('Expired');
-    expect(verifyLicense(key('20271231').replace('2027', '2030'), now).statusMessage).toContain('Mismatch');
-    expect(verifyLicense(key('20271340'), now).statusMessage).toContain('Expiry Date');
-    expect(verifyLicense('nonsense', now).isValid).toBe(false);
+describe('licenses', () => {
+  const pair = () => {
+    const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+    return {
+      publicKey: publicKey.export({ format: 'der', type: 'spki' }).toString('base64'),
+      privateKey: privateKey.export({ format: 'der', type: 'pkcs8' }).toString('base64'),
+    };
+  };
+  const seller = pair();
+  const today = '2026-12-29';
+  const hospital = (licenseKey: string | null, id = 'h1') => ({ id, licenseKey, createdAt: new Date('2026-12-01T06:00:00Z') });
+  const check = (licenseKey: string | null, id?: string, on = today) => verifyLicense(hospital(licenseKey, id), on, seller.publicKey);
+  const key = issueLicense({ hospitalId: 'h1', tier: 'STARTER', expires: '2027-12-31' }, seller.privateKey);
+
+  it('are not needed unless a public key is set', () =>
+    expect(verifyLicense(hospital(null), today, '')).toMatchObject({ isRequired: false, isValid: true }));
+  it('give a 30-day trial first', () => {
+    expect(check(null)).toMatchObject({ isValid: true, statusMessage: 'Trial: 2 days left.' });
+    expect(check(null, 'h1', '2027-01-05').isValid).toBe(false);
+  });
+  it('work until their last day, only for their hospital', () => {
+    expect(check(key).isValid).toBe(true);
+    expect(check(key, 'h1', '2027-12-31').isValid).toBe(true);
+    expect(check(key, 'h1', '2028-01-01').isValid).toBe(false);
+    expect(check(key, 'h2').isValid).toBe(false);
+  });
+  it('cannot be forged or changed', () => {
+    const [, signature] = key.split('.');
+    const longer = Buffer.from(JSON.stringify({ hospitalId: 'h1', tier: 'STARTER', expires: '2099-12-31' })).toString('base64url');
+    expect(check(`${longer}.${signature}`).isValid).toBe(false);
+    expect(check(issueLicense({ hospitalId: 'h1', tier: 'STARTER', expires: '2099-12-31' }, pair().privateKey)).isValid).toBe(false);
+    for (const bad of ['x', 'x.y', '.', `${key}x.z`]) expect(check(bad).isValid).toBe(false);
   });
 });

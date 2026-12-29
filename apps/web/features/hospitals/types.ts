@@ -9,4 +9,5 @@ export interface HospitalInput {
   city: string;
   phone: string;
   address: string;
+  pin: string;
 }

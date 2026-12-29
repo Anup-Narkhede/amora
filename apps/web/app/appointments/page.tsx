@@ -12,6 +12,7 @@ import type { Appointment } from '@/features/appointments/logic';
 import { appointmentStore } from '@/features/appointments/store';
 import { patientStore } from '@/features/patients/store';
 import type { Patient } from '@/features/patients/types';
+import { can } from '@/features/session/logic';
 import { useSession } from '@/features/session/useSession';
 import { todayLocal } from '@/lib/dates';
 import { useAction, useCollection, useForm } from '@/lib/hooks';
@@ -42,6 +43,7 @@ export default function AppointmentsPage() {
   const [booking, setBooking] = useState(false);
   if (!session) return <PageLoading />;
 
+  const canEdit = can(session.user, 'opd', 'edit');
   const shown = appointments.filter((item) => item.date === date);
   const count = (status: Appointment['status']) => shown.filter((item) => item.status === status).length;
   const setStatus = (item: Appointment, status: Appointment['status']) =>
@@ -53,7 +55,9 @@ export default function AppointmentsPage() {
   return (
     <Page>
       <PageHeader title="Appointments" description="Consultations and therapy bookings">
-        <Button disabled={patientsLoading} onClick={() => setBooking(true)}><CalendarPlus /> Book appointment</Button>
+        {canEdit && (
+          <Button disabled={patientsLoading} onClick={() => setBooking(true)}><CalendarPlus /> Book appointment</Button>
+        )}
       </PageHeader>
       <TextField label="Date" type="date" className="w-48" value={date} onChange={(value) => value && setDate(value)} />
       <Section
@@ -94,7 +98,7 @@ export default function AppointmentsPage() {
               header: 'Actions',
               actions: true,
               cell: (item) =>
-                item.status === 'SCHEDULED' && (
+                canEdit && item.status === 'SCHEDULED' && (
                   <div className="flex gap-2 md:justify-end">
                     <Button variant="outline" size="sm" disabled={pending} onClick={() => setStatus(item, 'COMPLETED')}><Check /> Complete</Button>
                     <Button variant="ghost" size="sm" disabled={pending} onClick={() => setStatus(item, 'CANCELLED')}><X /> Cancel</Button>

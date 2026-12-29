@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { licenseSignature } from '@/features/license/logic';
 import { prisma } from '@/lib/server/db';
 import { Client, demoHospital } from './client';
 
@@ -26,7 +25,7 @@ describe('sign-in', () => {
   it('never sends PINs', async () => {
     const { client, hospitalId } = await demoHospital();
     for (const path of ['staff', 'session', `hospitals/${hospitalId}/staff`]) {
-      expect(JSON.stringify((await client.get(path)).data)).not.toMatch(/pin/i);
+      expect(JSON.stringify((await client.get(path)).data)).not.toMatch(/pinHash|"pin"/i);
     }
   });
 });
@@ -47,9 +46,10 @@ describe('hospitals', () => {
   });
   it('a new one starts empty with an administrator', async () => {
     const { client } = await demoHospital();
-    const { data } = await client.post('hospitals', { name: 'Apex', city: '', phone: '', address: '' });
+    const { data } = await client.post('hospitals', { name: 'Apex', city: '', phone: '', address: '', pin: '483920' });
     const admin = new Client();
-    expect((await admin.signIn(data.id, 'Facility Admin')).status).toBe(200);
+    expect((await admin.signIn(data.id, 'Facility Admin', '483920')).status).toBe(200);
+    await admin.post('session/pin', { current: '483920', next: '730184' });
     expect((await admin.get('patients')).data).toEqual([]);
     expect((await admin.get('settings')).data).toMatchObject({ hospitalName: 'Apex', gstin: '' });
     await prisma.hospital.delete({ where: { id: data.id } });
@@ -84,12 +84,4 @@ it('the last doctor or administrator cannot be removed', async () => {
   const [other] = doctors.filter((item: { id: string }) => item.id !== me);
   expect((await client.call('DELETE', `staff/${other.id}`)).status).toBe(200);
   expect(await client.call('DELETE', `staff/${me}`)).toMatchObject({ status: 400, data: { error: expect.stringContaining('last doctor') } });
-});
-
-it('an expired license allows reading but not saving', async () => {
-  const { client, hospitalId } = await demoHospital();
-  const licenseKey = `HMS-STARTER-20200101-X-${licenseSignature('STARTER', '20200101', 'X')}`;
-  await prisma.hospital.update({ where: { id: hospitalId }, data: { licenseKey } });
-  expect((await client.get('patients')).status).toBe(200);
-  expect(await client.post('patients', { fullName: 'A', phone: '1', gender: 'MALE' })).toMatchObject({ status: 403, data: { error: expect.stringContaining('read-only') } });
 });
