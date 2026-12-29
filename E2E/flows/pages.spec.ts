@@ -10,6 +10,7 @@ const PAGES: [path: string, heading: string][] = [
   ['/kitchen', 'Kitchen'],
   ['/rooms', 'Rooms'],
   ['/billing', 'Billing'],
+  ['/claims', 'Insurance claims'],
   ['/reports', 'Reports'],
   ['/inventory', 'Inventory'],
   ['/treatments', 'Treatments'],

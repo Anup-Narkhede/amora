@@ -1,6 +1,6 @@
 import { addDays } from '@/lib/dates';
-import { invoicesBetween, totalRevenue } from './logic';
-import type { Invoice } from './types';
+import { invoicesBetween } from './logic';
+import type { IncomeEntry } from './types';
 
 export type View = 'month' | 'quarter' | 'year';
 
@@ -45,10 +45,12 @@ export function percentChange(current: number, previous: number): number | null 
   return previous > 0 ? ((current - previous) / previous) * 100 : null;
 }
 
-/** Every financial year from the first invoice to today, newest first. */
-export function yearsWithInvoices(invoices: Invoice[], today: string): number[] {
+const sumIncome = (entries: IncomeEntry[]) => entries.reduce((sum, entry) => sum + entry.amount, 0);
+
+/** Every financial year from the first income to today, newest first. */
+export function yearsWithIncome(entries: IncomeEntry[], today: string): number[] {
   const current = financialYear(today);
-  const first = invoices.reduce((year, invoice) => Math.min(year, financialYear(invoice.date)), current);
+  const first = entries.reduce((year, entry) => Math.min(year, financialYear(entry.date)), current);
   return Array.from({ length: current - first + 1 }, (_, index) => current - index);
 }
 
@@ -61,17 +63,17 @@ function monthsRange(year: number, offset: number, count: number): DateRange {
   return { from: start(offset), to: addDays(start(offset + count), -1) };
 }
 
-function measure(invoices: Invoice[], label: string, range: DateRange, today: string): PeriodResult {
+function measure(entries: IncomeEntry[], label: string, range: DateRange, today: string): PeriodResult {
   const isCurrent = range.from <= today && today < range.to;
   const to = isCurrent ? today : range.to;
-  const current = invoicesBetween(invoices, range.from, to);
+  const current = invoicesBetween(entries, range.from, to);
   return {
     label,
     ...range,
     isCurrent,
-    income: totalRevenue(current),
-    lastYear: totalRevenue(invoicesBetween(invoices, yearEarlier(range.from), yearEarlier(to))),
-    invoices: current.length,
+    income: sumIncome(current),
+    lastYear: sumIncome(invoicesBetween(entries, yearEarlier(range.from), yearEarlier(to))),
+    invoices: current.filter((entry) => entry.isInvoice).length,
   };
 }
 
@@ -79,7 +81,7 @@ function measure(invoices: Invoice[], label: string, range: DateRange, today: st
  * Income for each month or quarter of a financial year, or for every year. Periods that haven't
  * started are left out, because showing them as zero would look like lost income.
  */
-export function incomeByPeriod(invoices: Invoice[], view: View, year: number, today: string): PeriodResult[] {
+export function incomeByPeriod(entries: IncomeEntry[], view: View, year: number, today: string): PeriodResult[] {
   const periods: [string, DateRange][] =
     view === 'month'
       ? MONTHS.map((month, index) => {
@@ -91,17 +93,17 @@ export function incomeByPeriod(invoices: Invoice[], view: View, year: number, to
             `Q${quarter + 1} ${MONTHS[quarter * 3]}–${MONTHS[quarter * 3 + 2]}`,
             monthsRange(year, quarter * 3, 3),
           ])
-        : yearsWithInvoices(invoices, today)
+        : yearsWithIncome(entries, today)
             .reverse()
             .map((item) => [financialYearLabel(item), financialYearRange(item)]);
   return periods
     .filter(([, range]) => range.from <= today)
-    .map(([label, range]) => measure(invoices, label, range, today));
+    .map(([label, range]) => measure(entries, label, range, today));
 }
 
 /** One financial year as a whole, up to today if it's still running. */
-export const yearSummary = (invoices: Invoice[], year: number, today: string) =>
-  measure(invoices, financialYearLabel(year), financialYearRange(year), today);
+export const yearSummary = (entries: IncomeEntry[], year: number, today: string) =>
+  measure(entries, financialYearLabel(year), financialYearRange(year), today);
 
 export interface Share {
   name: string;
@@ -124,23 +126,23 @@ function toShares(totals: Map<string, number>): Share[] {
  * Income for each service. When an invoice's total was changed by hand, for a discount say, its
  * services share the difference, so the parts always add up to what was actually paid.
  */
-export function incomeByService(invoices: Invoice[]): Share[] {
+export function incomeByService(entries: IncomeEntry[]): Share[] {
   const totals = new Map<string, number>();
   const add = (name: string, amount: number) => totals.set(name, (totals.get(name) ?? 0) + amount);
-  for (const invoice of invoices) {
-    const items = invoice.items ?? [];
+  for (const entry of entries) {
+    const items = entry.items;
     const sum = items.reduce((total, item) => total + item.amount, 0);
-    if (sum <= 0) add(OTHER, invoice.amount);
-    else for (const item of items) add(item.description, (item.amount / sum) * invoice.amount);
+    if (sum <= 0) add(OTHER, entry.amount);
+    else for (const item of items) add(item.description, (item.amount / sum) * entry.amount);
   }
   return toShares(totals);
 }
 
 /** "UPI" and "UPI / QR" are the same thing. */
-export function incomeByPayment(invoices: Invoice[]): Share[] {
+export function incomeByPayment(entries: IncomeEntry[]): Share[] {
   const totals = new Map<string, number>();
-  for (const { paymentMode, amount } of invoices) {
-    const name = /^upi/i.test(paymentMode) ? 'UPI' : ['Cash', 'Card'].includes(paymentMode) ? paymentMode : OTHER;
+  for (const { paymentMode, amount } of entries) {
+    const name = /^upi/i.test(paymentMode) ? 'UPI' : ['Cash', 'Card', 'Insurance'].includes(paymentMode) ? paymentMode : OTHER;
     totals.set(name, (totals.get(name) ?? 0) + amount);
   }
   return toShares(totals);

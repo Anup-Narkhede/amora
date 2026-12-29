@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildInvoice, invoicesBetween, invoiceTotal, therapyOptions, totalRevenue } from '@/features/billing/logic';
+import { buildInvoice, invoicesBetween, invoiceTotal, therapyOptions, totalBilled, totalCollected } from '@/features/billing/logic';
 import type { Therapy } from '@/features/ipd/types';
 import { patient } from '../fixtures/records';
 
@@ -39,10 +39,13 @@ describe('therapyOptions', () => {
   it('returns nothing for a patient without care', () => expect(therapyOptions(patient(), care())).toEqual([]));
 });
 
-it('totalRevenue adds every invoice', () => {
+it('totals: billed counts every bill, collected only the money received', () => {
   const invoice = buildInvoice({ patientName: 'A', items: [], amount: 0.1, paymentMode: 'Cash' }, [], NOW);
-  expect(totalRevenue([invoice, { ...invoice, amount: 0.2 }])).toBeCloseTo(0.3);
-  expect(totalRevenue([])).toBe(0);
+  expect(totalBilled([invoice, { ...invoice, amount: 0.2 }])).toBeCloseTo(0.3);
+  const insured = { ...invoice, amount: 1000, insuranceAmount: 800, insuranceReceived: 300 };
+  expect(totalBilled([insured])).toBe(1000);
+  expect(totalCollected([insured])).toBe(500);
+  expect(totalCollected([])).toBe(0);
 });
 
 it('invoicesBetween includes both days and leaves empty ends open', () => {
@@ -52,4 +55,15 @@ it('invoicesBetween includes both days and leaves empty ends open', () => {
   expect(dates('2026-12-01', '2026-12-15')).toEqual(['2026-12-01', '2026-12-15']);
   expect(dates('2026-12-02', '')).toHaveLength(2);
   expect(dates('', '')).toHaveLength(3);
+});
+
+describe('an insured bill', () => {
+  const input = { patientName: 'A', items: [], amount: 1000, paymentMode: 'Cash' };
+  it('splits between insurer and patient', () => {
+    expect(buildInvoice({ ...input, insuranceAmount: 800 }, [], NOW)).toMatchObject({ status: 'INSURANCE', insuranceAmount: 800, paymentMode: 'Cash' });
+    expect(buildInvoice({ ...input, insuranceAmount: 1000 }, [], NOW).paymentMode).toBe('Insurance');
+    expect(buildInvoice(input, [], NOW)).toMatchObject({ status: 'PAID', insuranceAmount: 0 });
+  });
+  it('cannot claim more than the bill', () =>
+    expect(() => buildInvoice({ ...input, insuranceAmount: 1001 }, [], NOW)).toThrow("can't be more"));
 });

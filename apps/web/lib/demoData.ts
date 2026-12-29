@@ -159,7 +159,7 @@ export const DEMO_INVENTORY: Omit<InventoryItem, 'id'>[] = [
   },
 ];
 
-export const DEMO_INVOICES: Omit<Invoice, 'id'>[] = [
+export const DEMO_INVOICES: Omit<Invoice, 'id' | 'insuranceAmount' | 'insuranceReceived' | 'insuranceDue'>[] = [
   {
     invoiceNo: 'INV-2026-001',
     patientName: 'Santosh Raskar',

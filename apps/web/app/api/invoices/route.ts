@@ -10,6 +10,6 @@ export const GET = readRoute(
 );
 export const POST = writeRoute(
   invoiceInput,
-  ({ db, hospitalId }, input) => addInvoice(db, hospitalId, input),
+  ({ db, hospitalId, user }, input) => addInvoice(db, { hospitalId, staffName: user.staffName }, input),
   (user) => can(user, 'billing', 'view')
 );

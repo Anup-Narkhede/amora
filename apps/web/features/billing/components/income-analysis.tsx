@@ -10,10 +10,10 @@ import { todayLocal } from '@/lib/dates';
 import { formatRupees } from '@/lib/money';
 import {
   financialYear, financialYearLabel, financialYearRange, groupOthers, incomeByPayment, incomeByPeriod, incomeByService,
-  OTHER, yearsWithInvoices, yearSummary, type PeriodResult, type View,
+  OTHER, yearsWithIncome, yearSummary, type PeriodResult, type View,
 } from '../analysis';
 import { invoicesBetween } from '../logic';
-import type { Invoice } from '../types';
+import type { IncomeEntry } from '../types';
 import { Change } from './change';
 import { IncomeChart } from './income-chart';
 import { MAX_SLICES, SharePie } from './share-pie';
@@ -23,18 +23,21 @@ const VIEWS: { value: View; label: string; heading: string }[] = [
   { value: 'quarter', label: 'Quarterly', heading: 'Income by quarter' },
   { value: 'year', label: 'Yearly', heading: 'Income by financial year' },
 ];
-const PAYMENT_ORDER = ['UPI', 'Cash', 'Card'];
+const PAYMENT_ORDER = ['UPI', 'Cash', 'Card', 'Insurance'];
 
-/** Income over time, growth, and what the income is made of. Years run from April to March. */
-export function IncomeAnalysis({ invoices }: { invoices: Invoice[] }) {
+/**
+ * Income over time, growth, and what the income is made of. Years run from April to March. Income is
+ * money received, so an insurer's share counts on the day it arrives.
+ */
+export function IncomeAnalysis({ entries }: { entries: IncomeEntry[] }) {
   const today = todayLocal();
   const [view, setView] = useState<View>('month');
   const [year, setYear] = useState(() => financialYear(today));
 
   const { heading } = VIEWS.find((item) => item.value === view)!;
-  const summary = yearSummary(invoices, year, today);
-  const periods = incomeByPeriod(invoices, view, year, today);
-  const best = incomeByPeriod(invoices, 'month', year, today).reduce<PeriodResult | null>(
+  const summary = yearSummary(entries, year, today);
+  const periods = incomeByPeriod(entries, view, year, today);
+  const best = incomeByPeriod(entries, 'month', year, today).reduce<PeriodResult | null>(
     (top, month) => (month.income > (top?.income ?? 0) ? month : top),
     null
   );
@@ -44,9 +47,9 @@ export function IncomeAnalysis({ invoices }: { invoices: Invoice[] }) {
     : undefined;
 
   const range = financialYearRange(year);
-  const inYear = invoicesBetween(invoices, range.from, range.to);
+  const inYear = invoicesBetween(entries, range.from, range.to);
   // Ranked over all years, so a service keeps its colour when the year changes.
-  const topServices = incomeByService(invoices).filter((share) => share.name !== OTHER).slice(0, MAX_SLICES).map((share) => share.name);
+  const topServices = incomeByService(entries).filter((share) => share.name !== OTHER).slice(0, MAX_SLICES).map((share) => share.name);
   const versus = summary.isCurrent ? 'on the same days last year' : 'on the year before';
 
   return (
@@ -57,7 +60,7 @@ export function IncomeAnalysis({ invoices }: { invoices: Invoice[] }) {
           className="w-60"
           value={String(year)}
           onChange={(value) => setYear(Number(value))}
-          options={yearsWithInvoices(invoices, today).map((item) => ({ value: String(item), label: financialYearLabel(item) }))}
+          options={yearsWithIncome(entries, today).map((item) => ({ value: String(item), label: financialYearLabel(item) }))}
         />
         <ToggleGroup
           type="single"
@@ -81,7 +84,7 @@ export function IncomeAnalysis({ invoices }: { invoices: Invoice[] }) {
         />
         <StatCard label="Invoices" value={summary.invoices} icon={FileText} tone="text-info" />
         <StatCard
-          label="Average invoice"
+          label="Income per invoice"
           value={formatRupees(summary.invoices > 0 ? Math.round(summary.income / summary.invoices) : 0)}
           icon={CalendarRange}
           tone="text-info"
@@ -112,6 +115,10 @@ export function IncomeAnalysis({ invoices }: { invoices: Invoice[] }) {
           </p>
         )}
       </Section>
+
+      <p className="text-xs text-muted-foreground">
+        Income is money received. Claims waiting for an insurer are added on the day they are paid.
+      </p>
 
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <Section title={`Income by service, ${summary.label}`} padded>

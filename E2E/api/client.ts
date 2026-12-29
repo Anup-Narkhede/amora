@@ -1,7 +1,16 @@
 import { NextRequest } from 'next/server';
 import { afterAll } from 'vitest';
+import * as claimPayment from '@/app/api/claim-payments/[id]/route';
+import * as claims from '@/app/api/claims/route';
+import * as claim from '@/app/api/claims/[id]/route';
+import * as closeClaim from '@/app/api/claims/[id]/close/route';
+import * as followUps from '@/app/api/claims/[id]/follow-ups/route';
+import * as payments from '@/app/api/claims/[id]/payments/route';
 import * as hospitals from '@/app/api/hospitals/route';
 import * as logins from '@/app/api/hospitals/[id]/staff/route';
+import * as income from '@/app/api/income/route';
+import * as insurers from '@/app/api/insurers/route';
+import * as insurer from '@/app/api/insurers/[id]/route';
 import * as inventory from '@/app/api/inventory/route';
 import * as inventoryItem from '@/app/api/inventory/[id]/route';
 import * as invoices from '@/app/api/invoices/route';
@@ -16,6 +25,7 @@ import * as billable from '@/app/api/patients/[id]/billable/route';
 import * as care from '@/app/api/patients/[id]/care/route';
 import * as consultations from '@/app/api/patients/[id]/consultations/route';
 import * as diets from '@/app/api/patients/[id]/diets/route';
+import * as insurance from '@/app/api/patients/[id]/insurance/route';
 import * as soapNotes from '@/app/api/patients/[id]/soap-notes/route';
 import * as therapies from '@/app/api/patients/[id]/therapies/route';
 import * as vitals from '@/app/api/patients/[id]/vitals/route';
@@ -31,7 +41,9 @@ import { createDemoHospital } from '@/lib/server/seed';
 
 /** Every route, with :id where the path takes one. */
 const routes: Record<string, Record<string, unknown>> = {
-  hospitals, 'hospitals/:id/staff': logins, inventory, 'inventory/:id': inventoryItem, invoices,
+  'claim-payments/:id': claimPayment, claims, 'claims/:id': claim, 'claims/:id/close': closeClaim,
+  'claims/:id/follow-ups': followUps, 'claims/:id/payments': payments, income, insurers, 'insurers/:id': insurer,
+  'patients/:id/insurance': insurance, hospitals, 'hospitals/:id/staff': logins, inventory, 'inventory/:id': inventoryItem, invoices,
   'meal-orders': mealOrders, 'meal-orders/:id': mealOrder, panchakarma, 'panchakarma/:id': protocol,
   patients, 'patients/:id': patient, 'patients/:id/admission': admission, 'patients/:id/billable': billable,
   'patients/:id/care': care, 'patients/:id/consultations': consultations, 'patients/:id/diets': diets,

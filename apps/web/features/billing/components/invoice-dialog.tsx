@@ -59,6 +59,7 @@ export function InvoiceDialog({ hospitalId, patients, onClose, print }: {
   const [customAmount, setCustomAmount] = useState('');
   const [typedTotal, setTypedTotal] = useState<string | null>(null);
   const [paymentMode, setPaymentMode] = useState(PAYMENT_MODES[0]);
+  const [insurancePart, setInsurancePart] = useState('');
 
   const items: LineItem[] = [...therapies, ...meals, ...CATALOG]
     .filter((option) => selectedIds.includes(option.id))
@@ -67,12 +68,15 @@ export function InvoiceDialog({ hospitalId, patients, onClose, print }: {
     items.push({ description: customName.trim(), amount: Number(customAmount) });
   }
   const total = typedTotal ?? String(invoiceTotal(items));
+  const fromInsurer = patient?.insurance ? Number(insurancePart) || 0 : 0;
+  const fromPatient = Math.round((Number(total) - fromInsurer) * 100) / 100;
   const waiting = Boolean(patientId) && (loading || Boolean(error));
 
   const choosePatient = (id: string) => {
     setPatientId(id);
     setChosenIds(null);
     setTypedTotal(null);
+    setInsurancePart('');
   };
   const toggle = (id: string) => (checked: boolean) => {
     setChosenIds(checked ? [...selectedIds, id] : selectedIds.filter((item) => item !== id));
@@ -87,9 +91,12 @@ export function InvoiceDialog({ hospitalId, patients, onClose, print }: {
           patientName: patient?.fullName ?? typedName,
           items,
           amount: Number(total),
+          insuranceAmount: fromInsurer,
           paymentMode,
         }),
-      ({ invoice, settled }) => `Invoice ${invoice.invoiceNo} saved${settled ? ' and the discharge bill settled' : ''}.`
+      ({ invoice, settled }) => `Invoice ${invoice.invoiceNo} saved${settled ? ' and the discharge bill settled' : ''}.${
+          fromInsurer > 0 ? ' A claim is ready to send to the insurer.' : ''
+        }`
     );
 
   const group = (title: string, options: TherapyOption[]) =>
@@ -157,8 +164,25 @@ export function InvoiceDialog({ hospitalId, patients, onClose, print }: {
           onChange={setTypedTotal}
           hint={typedTotal !== null && Number(typedTotal) !== invoiceTotal(items) ? `Items add up to ${formatRupees(invoiceTotal(items))}` : undefined}
         />
-        <SelectField label="Paid by" options={PAYMENT_MODES} value={paymentMode} onChange={setPaymentMode} />
+        {patient?.insurance && (
+          <TextField
+            label={`${patient.insurance.insurerName} pays (₹)`}
+            type="number"
+            min={0}
+            max={Number(total) || undefined}
+            step="0.01"
+            value={insurancePart}
+            onChange={setInsurancePart}
+            hint={fromInsurer > 0 ? `Patient pays ${formatRupees(Math.max(0, fromPatient))} now. The rest becomes a claim.` : 'Leave empty if the patient pays everything.'}
+          />
+        )}
+        {fromPatient > 0 && (
+          <SelectField label={fromInsurer > 0 ? 'Patient pays by' : 'Paid by'} options={PAYMENT_MODES} value={paymentMode} onChange={setPaymentMode} />
+        )}
       </div>
+      {patient && !patient.insurance && (
+        <p className="text-xs text-muted-foreground">Is an insurer paying? Add the insurance on the patient&apos;s record first.</p>
+      )}
       {patient && !waiting && (
         <Button
           type="button"
@@ -187,7 +211,8 @@ export function InvoicePrint({ invoice }: { invoice: Invoice }) {
           ['Patient', invoice.patientName],
           ['UHID', invoice.uhid],
           ['Paid by', invoice.paymentMode],
-          ['Status', invoice.status],
+          ['Paid by patient', invoice.insuranceAmount > 0 && formatRupees(invoice.amount - invoice.insuranceAmount)],
+          ['Claimed from insurer', invoice.insuranceAmount > 0 && formatRupees(invoice.insuranceAmount)],
         ]}
       />
       <PrintTable headers={['Description', 'Amount']} rows={itemRows(items)} total={['Total', formatRupees(invoice.amount)]} />

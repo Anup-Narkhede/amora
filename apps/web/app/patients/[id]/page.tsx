@@ -9,6 +9,8 @@ import { CareStatusBadge } from '@/components/app/status-badge';
 import { usePrint } from '@/components/print/print';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { InsuranceTag } from '@/features/claims/components/claim-badge';
+import { InsuranceSection } from '@/features/claims/components/insurance-section';
 import { AdmitDialog } from '@/features/patients/components/admit-dialog';
 import { ConsultationCard, ConsultationPrint } from '@/features/patients/components/consultation-card';
 import { ConsultationDialog } from '@/features/patients/components/consultation-dialog';
@@ -64,7 +66,12 @@ export default function PatientPage() {
     <Page>
       <PageHeader
         title={patient.fullName}
-        meta={<CareStatusBadge status={patient.careStatus} />}
+        meta={
+          <>
+            <CareStatusBadge status={patient.careStatus} />
+            {patient.insurance && <InsuranceTag insurer={patient.insurance.insurerName} />}
+          </>
+        }
         description={
           <>
             <span className="font-mono">{patient.uhid}</span> · {describePatient(patient)} · {patient.phone}
@@ -91,6 +98,8 @@ export default function PatientPage() {
       {patient.dischargedAt && (
         <Alert><AlertDescription>Last discharged on {patient.dischargedAt}.</AlertDescription></Alert>
       )}
+
+      <InsuranceSection patient={patient} session={session} />
 
       <Section title={`Consultations (${consultations.length})`}>
         {consultations.length === 0 ? (

@@ -1,3 +1,7 @@
+import { addInvoice } from '../features/billing/server';
+import { addFollowUp, addInsurer, addPayment, savePolicy, updateClaim } from '../features/claims/server';
+import type { ClaimStatus } from '../features/claims/types';
+import { addPatient } from '../features/patients/server';
 import { nextNumber } from '../lib/ids';
 import { prisma, toDbDate } from '../lib/server/db';
 import { createDemoHospital } from '../lib/server/seed';
@@ -23,8 +27,59 @@ function numbers(seed: number) {
   };
 }
 
-/** Adds one extra hospital with made-up invoices. Leaves every other hospital alone. */
+/** Claims at every stage: [patient, insurer, bill, insurer's part, stage, days since sent, days to next reminder] */
+const CLAIMS: [string, string, number, number, ClaimStatus, number, number][] = [
+  ['Meera Joshi', 'Star Health', 48000, 45000, 'MARKED_PAID', 62, -4],
+  ['Suresh Kale', 'Medi Assist TPA', 82000, 76000, 'SENT', 41, -1],
+  ['Asha Rao', 'Star Health', 36500, 36500, 'QUERY', 18, 0],
+  ['Vijay Pawar', 'HDFC ERGO', 27000, 25000, 'SENT', 9, 5],
+  ['Kiran Deshmukh', 'Medi Assist TPA', 54000, 50000, 'READY', 0, 0],
+  ['Nita Shinde', 'HDFC ERGO', 31000, 30000, 'SETTLED', 70, 0],
+  ['Prakash More', 'Star Health', 22000, 20000, 'SETTLED', 95, 0],
+  ['Leela Kulkarni', 'Medi Assist TPA', 40000, 38000, 'REJECTED', 50, 0],
+];
+
+async function addClaims() {
+  if ((await prisma.claim.count({ where: { hospitalId: ID } })) > 0) return;
+  const actor = { hospitalId: ID, staffName: 'Dr. Vivek Tyagi' };
+  const today = todayLocal();
+  const insurers = new Map<string, string>();
+  for (const name of ['Star Health', 'Medi Assist TPA', 'HDFC ERGO']) {
+    const email = `claims@${name.toLowerCase().replace(/ /g, '')}.example`;
+    insurers.set(name, (await addInsurer(prisma, ID, { name, email, phone: '', followUpDays: 7 })).id);
+  }
+  for (const [name, insurer, bill, share, status, age, reminder] of CLAIMS) {
+    const patient = await addPatient(prisma, ID, { fullName: name, phone: '9000000000', gender: 'FEMALE' });
+    const policyNo = `POL-${1000 + age * 7}`;
+    await savePolicy(prisma, ID, patient.id, { insurerId: insurers.get(insurer)!, policyNo, memberId: '', validUntil: '' });
+    const { invoice } = await addInvoice(prisma, actor, {
+      patientId: patient.id, patientName: name, amount: bill, insuranceAmount: share, paymentMode: 'Cash',
+      items: [{ description: 'Panchakarma Therapy Package', amount: bill }],
+    });
+    const id = invoice.claimId!;
+    const sent = addDays(today, -age);
+    await prisma.invoice.update({ where: { id: invoice.id }, data: { date: toDbDate(sent), createdAt: toDbDate(sent) } });
+    if (status === 'READY') continue;
+    await addFollowUp(prisma, actor, id, { kind: 'EMAIL', note: 'Claim and discharge papers sent.', nextFollowUp: addDays(today, 7) });
+    await prisma.claim.update({ where: { id }, data: { sentOn: toDbDate(sent), createdAt: toDbDate(sent) } });
+    if (status === 'SETTLED') {
+      const date = addDays(sent, Math.round(age / 2));
+      await addPayment(prisma, actor, id, { amount: share * 0.9, tds: share * 0.1, reference: `UTR${age}77`, date });
+    } else {
+      const note = { MARKED_PAID: 'They say it was paid last week.', QUERY: 'They want the discharge summary again.', REJECTED: 'Treatment not covered by the policy.' }[status as string] ?? '';
+      await updateClaim(prisma, actor, id, { status: status as 'SENT', insurerRef: '', approvedAmount: null, nextFollowUp: addDays(today, 7), note });
+      if (status !== 'REJECTED') await prisma.claim.update({ where: { id }, data: { nextFollowUp: toDbDate(addDays(today, reminder)) } });
+    }
+  }
+}
+
+/** Adds one extra hospital with made-up invoices and claims. Leaves every other hospital alone. */
 async function main() {
+  await addInvoices();
+  await addClaims();
+}
+
+async function addInvoices() {
   if (await prisma.hospital.findUnique({ where: { id: ID } })) return;
   await createDemoHospital(prisma, ID, 'Sample Hospital (made-up figures)');
   await prisma.invoice.deleteMany({ where: { hospitalId: ID } });

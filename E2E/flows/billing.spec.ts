@@ -33,7 +33,7 @@ test('B2, B4, B11: a discharge bill settles once and reaches Reports', async ({ 
   await expect(page.getByText('₹4,300')).toBeVisible(); // 300 + 2,500 demo + 1,500
   await page.getByLabel('From', { exact: true }).fill('2026-10-29');
   await page.getByLabel('To', { exact: true }).fill('2026-10-29');
-  await expect(page.locator('dl', { hasText: 'Income in this period' })).toContainText('₹2,500');
+  await expect(page.locator('dl', { hasText: 'Billed in this period' })).toContainText('₹2,500');
 });
 
 test('printing an invoice shows only the document', async ({ page }) => {

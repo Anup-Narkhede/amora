@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { DataTable } from '@/components/app/data-table';
+import { StatusBadge } from '@/components/app/status-badge';
 import { formatRupees } from '@/lib/money';
 import type { Invoice } from '../types';
 
@@ -25,6 +26,18 @@ export function InvoiceTable({ invoices, loading, error, empty, action }: {
         { header: 'Date', cell: (invoice) => <span className="whitespace-nowrap tabular-nums">{invoice.date}</span> },
         { header: 'Paid by', cell: (invoice) => invoice.paymentMode },
         { header: 'Amount', align: 'right', cell: (invoice) => <span className="font-medium whitespace-nowrap tabular-nums">{formatRupees(invoice.amount)}</span> },
+        {
+          header: 'Status',
+          cell: (invoice) =>
+            invoice.insuranceDue > 0 ? (
+              <div className="max-md:text-right">
+                <StatusBadge tone="warning">Insurer to pay</StatusBadge>
+                <div className="mt-0.5 text-xs whitespace-nowrap text-muted-foreground tabular-nums">{formatRupees(invoice.insuranceDue)} due</div>
+              </div>
+            ) : (
+              <StatusBadge tone="success">{invoice.insuranceAmount > invoice.insuranceReceived ? 'Closed' : 'Paid'}</StatusBadge>
+            ),
+        },
         ...(action ? [{ header: 'Actions', actions: true, cell: action }] : []),
       ]}
     />

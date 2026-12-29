@@ -10,15 +10,20 @@ export function invoiceTotal(items: LineItem[]): number {
   return items.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
 }
 
-export function totalRevenue(invoices: Invoice[]): number {
-  return invoices.reduce((sum, invoice) => sum + (Number(invoice.amount) || 0), 0);
-}
+/** The total of all bills, paid or not. */
+export const totalBilled = (invoices: Pick<Invoice, 'amount'>[]) => invoices.reduce((sum, invoice) => sum + invoice.amount, 0);
+
+/** Money actually received: what patients paid, and what insurers have sent so far. */
+export const totalCollected = (invoices: Invoice[]) =>
+  invoices.reduce((sum, invoice) => sum + invoice.amount - invoice.insuranceAmount + invoice.insuranceReceived, 0);
 
 export interface InvoiceInput {
   patientName: string;
   patient?: Pick<Patient, 'id' | 'fullName' | 'uhid'>;
   items: LineItem[];
   amount: number;
+  /** The part to claim from the patient's insurer. */
+  insuranceAmount?: number;
   paymentMode: string;
 }
 
@@ -27,6 +32,10 @@ export function buildInvoice(input: InvoiceInput, existing: Pick<Invoice, 'invoi
   if (!patientName) throw new AppError('Please select a patient or enter the patient full name.');
   if (!Number.isFinite(input.amount) || input.amount <= 0) {
     throw new AppError('Please select at least one therapy/service or enter a valid positive amount in ₹.');
+  }
+  const insuranceAmount = input.insuranceAmount ?? 0;
+  if (insuranceAmount < 0 || insuranceAmount > input.amount) {
+    throw new AppError("The insurance part can't be more than the bill.");
   }
   const items =
     input.items.length > 0
@@ -41,8 +50,11 @@ export function buildInvoice(input: InvoiceInput, existing: Pick<Invoice, 'invoi
     serviceName: items.map((item) => item.description).join(' + '),
     items,
     amount: input.amount,
-    status: 'PAID',
-    paymentMode: input.paymentMode,
+    insuranceAmount,
+    insuranceReceived: 0,
+    insuranceDue: insuranceAmount,
+    status: insuranceAmount > 0 ? 'INSURANCE' : 'PAID',
+    paymentMode: insuranceAmount === input.amount ? 'Insurance' : input.paymentMode,
     date: todayLocal(now),
   };
 }
@@ -70,6 +82,6 @@ export function therapyOptions(patient: Pick<Patient, 'id'>, care: CareRecord): 
 }
 
 /** Invoices dated from one day to another, both included. An empty end is open. */
-export function invoicesBetween(invoices: Invoice[], from: string, to: string): Invoice[] {
+export function invoicesBetween<T extends { date: string }>(invoices: T[], from: string, to: string): T[] {
   return invoices.filter((invoice) => (!from || invoice.date >= from) && (!to || invoice.date <= to));
 }

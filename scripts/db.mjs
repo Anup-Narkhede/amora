@@ -89,6 +89,8 @@ const migrate = (databaseUrl) => run('prisma/build/index.js', ['migrate', 'deplo
 
 async function start() {
   await startServer();
+  // Keep the generated client in step with the tables.
+  run('prisma/build/index.js', ['generate'], url.href);
   const testUrl = new URL(url);
   testUrl.pathname += '_test';
   migrate(url.href);

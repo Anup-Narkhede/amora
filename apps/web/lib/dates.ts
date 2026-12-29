@@ -48,3 +48,8 @@ export function isSameDay(stored: string | undefined, isoDate: string): boolean 
   const date = parseDate(text);
   return date !== null && toIsoDate(date) === toIsoDate(day);
 }
+
+/** Whole days from one date to another: ("2026-12-01", "2026-12-29") → 28 */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00Z`) - Date.parse(`${from}T00:00Z`)) / 86_400_000);
+}

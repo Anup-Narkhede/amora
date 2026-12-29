@@ -7,6 +7,9 @@ import { DataTable } from '@/components/app/data-table';
 import { Page, PageHeader, PageLoading, Section, StatCard } from '@/components/app/page';
 import { Button } from '@/components/ui/button';
 import { appointmentStore } from '@/features/appointments/store';
+import { ClaimTable } from '@/features/claims/components/claim-table';
+import { isFollowUpDue, sortByUrgency } from '@/features/claims/logic';
+import { claimStore } from '@/features/claims/store';
 import { PatientTable } from '@/features/patients/components/patient-table';
 import { RegisterPatientDialog } from '@/features/patients/components/register-patient-dialog';
 import { isPendingSettlement } from '@/features/patients/logic';
@@ -26,6 +29,8 @@ export default function DashboardPage() {
   const patients = useCollection(hospitalId, patientStore);
   const rooms = useCollection(hospitalId, roomStore);
   const appointments = useCollection(hospitalId, appointmentStore);
+  const canBill = can(session?.user, 'billing', 'view');
+  const claims = useCollection(canBill ? hospitalId : null, claimStore);
   const [registering, setRegistering] = useState(false);
   if (!session) return <PageLoading />;
 
@@ -34,6 +39,7 @@ export default function DashboardPage() {
     .filter((appointment) => appointment.date === today && appointment.status !== 'CANCELLED')
     .sort((a, b) => a.timeSlot.localeCompare(b.timeSlot));
   const beds = rooms.data.reduce((sum, room) => sum + room.bedCapacity, 0);
+  const followUps = sortByUrgency(claims.data.filter((claim) => isFollowUpDue(claim, today)));
   const unpaid = patients.data.filter((patient) => isPendingSettlement(patient.careStatus));
 
   return (
@@ -51,12 +57,21 @@ export default function DashboardPage() {
         <StatCard label="Bills to settle" value={unpaid.length} icon={ReceiptIndianRupee} tone="text-warning" />
       </div>
 
-      {unpaid.length > 0 && can(session.user, 'billing', 'view') && (
+      {unpaid.length > 0 && canBill && (
         <Section
           title="Discharged, waiting to pay"
           actions={<Button asChild variant="outline" size="sm"><Link href="/billing">Open billing</Link></Button>}
         >
           <PatientTable patients={unpaid} loading={false} empty={null} />
+        </Section>
+      )}
+
+      {followUps.length > 0 && (
+        <Section
+          title={`Insurers to follow up today (${followUps.length})`}
+          actions={<Button asChild variant="outline" size="sm"><Link href="/claims">All claims</Link></Button>}
+        >
+          <ClaimTable label="Insurers to follow up today" claims={followUps} staffName={session.user.staffName} empty="" />
         </Section>
       )}
 

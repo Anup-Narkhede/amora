@@ -3,6 +3,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { DataTable } from '@/components/app/data-table';
 import { CareStatusBadge } from '@/components/app/status-badge';
+import { InsuranceTag } from '@/features/claims/components/claim-badge';
 import type { Patient } from '../types';
 
 const GENDER_LABEL: Record<string, string> = { MALE: 'Male', FEMALE: 'Female', OTHER: 'Other' };
@@ -32,9 +33,12 @@ export function PatientTable({ patients, loading, error, empty }: {
           header: 'Name',
           primary: true,
           cell: (patient) => (
-            <Link href={`/patients/${patient.id}`} className="font-medium text-foreground underline-offset-4 hover:text-primary hover:underline">
-              {patient.fullName}
-            </Link>
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <Link href={`/patients/${patient.id}`} className="font-medium text-foreground underline-offset-4 hover:text-primary hover:underline">
+                {patient.fullName}
+              </Link>
+              {patient.insurance && <InsuranceTag insurer={patient.insurance.insurerName} />}
+            </span>
           ),
         },
         { header: 'UHID', cell: (patient) => <span className="font-mono text-[0.8rem] whitespace-nowrap">{patient.uhid}</span> },

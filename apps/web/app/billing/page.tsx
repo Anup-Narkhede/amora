@@ -1,6 +1,6 @@
 'use client';
 
-import { ChartColumn, FileText, IndianRupee, Plus, Printer, ReceiptIndianRupee } from 'lucide-react';
+import { ChartColumn, IndianRupee, Plus, Printer, ReceiptIndianRupee, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { Page, PageHeader, PageLoading, Section, StatCard } from '@/components/app/page';
@@ -8,7 +8,7 @@ import { usePrint } from '@/components/print/print';
 import { Button } from '@/components/ui/button';
 import { InvoiceDialog, InvoicePrint } from '@/features/billing/components/invoice-dialog';
 import { InvoiceTable } from '@/features/billing/components/invoice-table';
-import { totalRevenue } from '@/features/billing/logic';
+import { totalCollected } from '@/features/billing/logic';
 import { invoiceStore } from '@/features/billing/store';
 import { isPendingSettlement } from '@/features/patients/logic';
 import { patientStore } from '@/features/patients/store';
@@ -36,11 +36,16 @@ export default function BillingPage() {
         <Button disabled={patientsLoading} onClick={() => setCreating(true)}><Plus /> New invoice</Button>
       </PageHeader>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-        <StatCard label="Collected" value={formatRupees(totalRevenue(invoices))} icon={IndianRupee} />
-        <StatCard label="Invoices" value={invoices.length} icon={FileText} tone="text-info" />
+        <StatCard label="Collected" value={formatRupees(totalCollected(invoices))} icon={IndianRupee} />
+        <StatCard
+          label="Waiting from insurers"
+          value={formatRupees(invoices.reduce((sum, invoice) => sum + invoice.insuranceDue, 0))}
+          icon={ShieldCheck}
+          tone="text-info"
+        />
         <StatCard label="Discharge bills due" value={due} icon={ReceiptIndianRupee} tone="text-warning" />
       </div>
-      <Section title="Invoices">
+      <Section title={`Invoices (${invoices.length})`}>
         <InvoiceTable
           invoices={invoices}
           loading={loading}

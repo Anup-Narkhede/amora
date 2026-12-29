@@ -1,16 +1,24 @@
-import type { Admission, Consultation as ConsultationRow, Patient as PatientRow } from '@prisma/client';
+import type { Consultation as ConsultationRow, Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { formatDate, formatTime } from '@/lib/dates';
 import { notFound } from '@/lib/errors';
 import { newId } from '@/lib/ids';
 import { fromDbDate, newestFirst, toDbDate, type Db } from '@/lib/server/db';
 import { isoDate, text } from '@/lib/server/fields';
+import { toPolicy } from '../claims/server';
 import { calculateAge, careStatusText, createPatient } from './logic';
 import type { Consultation, Patient } from './types';
 
-const withLatestStay = { admissions: { orderBy: { admittedAt: 'desc' }, take: 1 } } as const;
+const withLatestStay = {
+  admissions: { orderBy: { admittedAt: 'desc' }, take: 1 },
+  policy: { include: { insurer: true } },
+} as const satisfies Prisma.PatientInclude;
 
-export function toPatient({ admissions: [stay], ...row }: PatientRow & { admissions: Admission[] }): Patient {
+export function toPatient({
+  admissions: [stay],
+  policy,
+  ...row
+}: Prisma.PatientGetPayload<{ include: typeof withLatestStay }>): Patient {
   const dob = row.dob ? fromDbDate(row.dob) : undefined;
   return {
     id: row.id,
@@ -24,6 +32,7 @@ export function toPatient({ admissions: [stay], ...row }: PatientRow & { admissi
     careStatus: careStatusText(row.careStatus, stay),
     admissionDate: stay && formatDate(stay.admittedAt),
     dischargedAt: stay?.dischargedAt ? formatDate(stay.dischargedAt) : undefined,
+    insurance: policy ? toPolicy(policy) : undefined,
   };
 }
 

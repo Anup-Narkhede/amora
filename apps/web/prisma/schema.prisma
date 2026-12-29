@@ -20,6 +20,24 @@ enum AppointmentStatus {
   CANCELLED
 }
 
+enum ClaimStatus {
+  APPROVAL_REQUESTED
+  APPROVED
+  READY
+  SENT
+  QUERY
+  MARKED_PAID
+  SETTLED
+  REJECTED
+}
+
+enum ClaimEventKind {
+  UPDATE
+  EMAIL
+  CALL
+  PAYMENT
+}
+
 enum ProtocolStatus {
   SCHEDULED
   IN_PROGRESS
@@ -59,6 +77,9 @@ model Hospital {
   prescriptions Prescription[]
   protocols     PanchakarmaProtocol[]
   invoices      Invoice[]
+  insurers      Insurer[]
+  policies      InsurancePolicy[]
+  claims        Claim[]
 }
 
 model Staff {
@@ -106,6 +127,8 @@ model Patient {
   prescriptions Prescription[]
   protocols     PanchakarmaProtocol[]
   invoices      Invoice[]
+  policy        InsurancePolicy?
+  claims        Claim[]
 
   @@unique([hospitalId, uhid])
   @@index([hospitalId, createdAt])
@@ -334,22 +357,25 @@ model PanchakarmaProtocol {
 }
 
 model Invoice {
-  id          String   @id
-  hospitalId  String
-  invoiceNo   String
-  patientId   String?
-  patientName String
-  uhid        String?
-  amount      Decimal  @db.Decimal(12, 2)
-  status      String
-  paymentMode String
-  date        DateTime @db.Date
-  createdAt   DateTime @default(now())
+  id              String   @id
+  hospitalId      String
+  invoiceNo       String
+  patientId       String?
+  patientName     String
+  uhid            String?
+  amount          Decimal  @db.Decimal(12, 2)
+  /// The part claimed from an insurer. The patient paid the rest.
+  insuranceAmount Decimal  @default(0) @db.Decimal(12, 2)
+  status          String
+  paymentMode     String
+  date            DateTime @db.Date
+  createdAt       DateTime @default(now())
 
   hospital  Hospital      @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
   patient   Patient?      @relation(fields: [patientId], references: [id], onDelete: SetNull)
   items     InvoiceItem[]
   therapies Therapy[]
+  claim     Claim?
 
   @@unique([hospitalId, invoiceNo])
   @@index([hospitalId, createdAt])
@@ -365,4 +391,101 @@ model InvoiceItem {
   invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
 
   @@index([invoiceId, position])
+}
+
+/// An insurance company, or the TPA that handles its claims.
+model Insurer {
+  id           String   @id
+  hospitalId   String
+  name         String
+  email        String   @default("")
+  phone        String   @default("")
+  /// Days between reminders.
+  followUpDays Int      @default(7)
+  createdAt    DateTime @default(now())
+
+  hospital Hospital          @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  policies InsurancePolicy[]
+  claims   Claim[]
+
+  @@unique([hospitalId, name])
+}
+
+model InsurancePolicy {
+  patientId  String    @id
+  hospitalId String
+  insurerId  String
+  policyNo   String
+  memberId   String    @default("")
+  validUntil DateTime? @db.Date
+
+  hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  patient  Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  insurer  Insurer  @relation(fields: [insurerId], references: [id], onDelete: Restrict)
+}
+
+model Claim {
+  id             String      @id
+  hospitalId     String
+  claimNo        String
+  /// The insurer's own number for it.
+  insurerRef     String      @default("")
+  patientId      String
+  insurerId      String
+  /// Copied from the policy, which may change later.
+  policyNo       String
+  invoiceId      String?     @unique
+  status         ClaimStatus
+  claimedAmount  Decimal     @db.Decimal(12, 2)
+  /// What the insurer has agreed to pay, once known.
+  approvedAmount Decimal?    @db.Decimal(12, 2)
+  /// What was given up when the claim was closed short.
+  writtenOff     Decimal     @default(0) @db.Decimal(12, 2)
+  sentOn         DateTime?   @db.Date
+  nextFollowUp   DateTime?   @db.Date
+  closedOn       DateTime?   @db.Date
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  hospital Hospital       @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  patient  Patient        @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  insurer  Insurer        @relation(fields: [insurerId], references: [id], onDelete: Restrict)
+  invoice  Invoice?       @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  events   ClaimEvent[]
+  payments ClaimPayment[]
+
+  @@unique([hospitalId, claimNo])
+  @@index([hospitalId, status, nextFollowUp])
+  @@index([patientId])
+}
+
+/// The history of a claim. Entries are only ever added.
+model ClaimEvent {
+  id        String         @id @default(cuid())
+  claimId   String
+  kind      ClaimEventKind
+  note      String
+  staffName String
+  createdAt DateTime       @default(now())
+
+  claim Claim @relation(fields: [claimId], references: [id], onDelete: Cascade)
+
+  @@index([claimId, createdAt])
+}
+
+/// Money that has arrived from the insurer.
+model ClaimPayment {
+  id        String   @id
+  claimId   String
+  amount    Decimal  @db.Decimal(12, 2)
+  /// Tax the insurer held back. It isn't received, but it isn't owed any more either.
+  tds       Decimal  @default(0) @db.Decimal(12, 2)
+  /// Bank reference (UTR).
+  reference String
+  date      DateTime @db.Date
+  createdAt DateTime @default(now())
+
+  claim Claim @relation(fields: [claimId], references: [id], onDelete: Cascade)
+
+  @@index([claimId])
 }

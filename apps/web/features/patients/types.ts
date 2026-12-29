@@ -1,3 +1,5 @@
+import type { Policy } from '../claims/types';
+
 export interface Patient {
   id: string;
   fullName: string;
@@ -11,6 +13,7 @@ export interface Patient {
   admissionDate?: string;
   /** End of the latest stay, once discharged. */
   dischargedAt?: string;
+  insurance?: Policy;
 }
 
 export interface RxLine {

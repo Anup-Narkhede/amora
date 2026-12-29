@@ -20,7 +20,7 @@ background after you stop the app.
 | Command | What it does |
 |---|---|
 | `npm run db:start` | Starts the database and applies any new table changes |
-| `npm run db:sample` | Adds a separate hospital with two years of made-up invoices, to try the reports |
+| `npm run db:sample` | Adds a separate hospital with made-up invoices and insurance claims, to try the reports and follow-ups |
 | `npm run db:stop` | Stops the database. Your data is kept. |
 | `npm run db:reset` | **Deletes all local data** and starts again with demo data |
 
@@ -66,6 +66,17 @@ scripts/db.mjs      Runs the local database
 ```
 
 A change travels: **page → store → API route → server → database**.
+
+## How insurance claims work
+
+A claim is open until its money is recorded with a bank reference (UTR), or it's closed or rejected
+with a reason. "Insurer says paid" is still open: it's their word, not money received.
+
+**Approval requested → Approved → Ready to send → Sent → (Needs details / Says paid) → Settled**
+
+- Income counts an insurer's share on the day it arrives, never when the bill is made.
+- An open claim has a reminder date. Due ones show on the dashboard and under Insurance claims.
+- The app writes the reminder email. You send it from your own email app, then record it.
 
 ## Changing the look
 

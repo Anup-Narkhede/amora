@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   financialYear, financialYearLabel, groupOthers, incomeByPayment, incomeByPeriod, incomeByService, percentChange, scaleTicks,
-  yearEarlier, yearsWithInvoices, yearSummary,
+  yearEarlier, yearsWithIncome, yearSummary,
 } from '@/features/billing/analysis';
-import type { Invoice, LineItem } from '@/features/billing/types';
+import type { IncomeEntry, LineItem } from '@/features/billing/types';
 
 const TODAY = '2026-12-29';
-const invoice = (date: string, amount: number, items: LineItem[] = [], paymentMode = 'Cash'): Invoice => ({
-  id: `${date}-${amount}`, invoiceNo: '', patientName: 'A', serviceName: '', status: 'PAID', date, amount, items, paymentMode,
+const invoice = (date: string, amount: number, items: LineItem[] = [], paymentMode = 'Cash', isInvoice = true): IncomeEntry => ({
+  date, amount, items, paymentMode, isInvoice,
 });
 
 describe('financial years', () => {
@@ -18,8 +18,8 @@ describe('financial years', () => {
     expect(financialYearLabel(2099)).toBe('2099–00');
   });
   it('lists every year back to the first invoice, even empty ones', () => {
-    expect(yearsWithInvoices([invoice('2024-05-01', 1)], TODAY)).toEqual([2026, 2025, 2024]);
-    expect(yearsWithInvoices([], TODAY)).toEqual([2026]);
+    expect(yearsWithIncome([invoice('2024-05-01', 1)], TODAY)).toEqual([2026, 2025, 2024]);
+    expect(yearsWithIncome([], TODAY)).toEqual([2026]);
   });
   it('yearEarlier handles 29 February', () => {
     expect(yearEarlier('2028-02-29')).toBe('2027-02-28');
@@ -108,4 +108,13 @@ describe('scaleTicks', () => {
       expect(ticks.length).toBeLessThanOrEqual(5);
     }
   });
+});
+
+it("an insurer's payment is income on the day it arrives, but not another invoice", () => {
+  const entries = [invoice('2026-04-10', 200), invoice('2026-06-20', 800, [{ description: 'Nasya', amount: 1000 }], 'Insurance', false)];
+  const months = incomeByPeriod(entries, 'month', 2026, TODAY);
+  expect(months[0]).toMatchObject({ income: 200, invoices: 1 });
+  expect(months[2]).toMatchObject({ income: 800, invoices: 0 });
+  expect(incomeByService(entries)[0]).toMatchObject({ name: 'Nasya', amount: 800 });
+  expect(incomeByPayment(entries)[0]).toMatchObject({ name: 'Insurance', amount: 800 });
 });
