@@ -20,6 +20,9 @@
     "test:e2e": "npm run db:test && playwright test --config E2E/playwright.config.ts",
     "test": "npm run test:unit && npm run test:api && npm run test:e2e",
     "lint": "npm run lint --workspace web",
+    "create-hospital": "npm run create-hospital --workspace web --",
+    "remove-demo": "npm run remove-demo --workspace web --",
+    "backup:live": "npm run backup:live --workspace web",
     "backup": "npm run backup --workspace web --"
   },
   "devDependencies": {

@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { issueLicense } from '@/features/license/server';
 import { BACKUP_TABLES, decryptBackup, encryptBackup, SKIPPED_TABLES } from '@/lib/server/backup';
 import { todayLocal } from '@/lib/dates';
-import { prisma } from '@/lib/server/db';
+import { databaseUrl, prisma } from '@/lib/server/db';
 import { createDemoHospital } from '@/lib/server/seed';
 import { Client, demoHospital } from './client';
 
@@ -129,6 +129,24 @@ it('hospitals are not listed online, only found by their code', async () => {
   expect((await visitor.get('hospitals?code=WRONG')).data).toEqual([]);
   expect((await visitor.get(`hospitals?code=${code.toLowerCase()}`)).data).toMatchObject([{ id: hospitalId }]);
   await expect(createDemoHospital(prisma, 'never')).rejects.toThrow('live system');
+});
+
+it('the demo PIN never opens a live system, and a good one does', async () => {
+  const { client, hospitalId } = await demoHospital();
+  const { id } = (await client.get('staff')).data.find((item: any) => item.staffName === 'Anand');
+  vi.stubEnv('NODE_ENV', 'production');
+  const visitor = new Client();
+  expect((await visitor.signIn(hospitalId, 'Anand')).status).toBe(403);
+  expect((await visitor.get('session')).data).toBeNull();
+  await client.call('PATCH', `staff/${id}`, { pin: GOOD_PIN });
+  expect((await visitor.signIn(hospitalId, 'Anand', GOOD_PIN)).status).toBe(200);
+});
+
+it('on Vercel each copy takes few connections, unless told otherwise', () => {
+  const address = 'postgres://u:p%40x@db.example:5432/d?sslmode=require';
+  expect(databaseUrl({ DATABASE_URL: address })).toBe(address);
+  expect(databaseUrl({ DATABASE_URL: address, VERCEL: '1' })).toBe(`${address}&connection_limit=2&pool_timeout=20`);
+  expect(databaseUrl({ DATABASE_URL: `${address}&connection_limit=1`, VERCEL: '1' })).toContain('connection_limit=1&');
 });
 
 it('viewing rights are not changing rights', async () => {

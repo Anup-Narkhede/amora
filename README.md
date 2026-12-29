@@ -303,6 +303,7 @@ with a reason. "Insurer says paid" is still open: it's their word, not money rec
 
 - **Sign-in:** five wrong PINs lock that person for 15 minutes. New PINs have 6 to 10 digits, and people
   change a PIN that someone else chose. 20 minutes without use signs them out.
+- **On a live system** easy PINs are refused, even if they're right. So the demo PIN never opens one.
 - **New devices** need the hospital's code once. It's under Settings. While developing, all hospitals are listed.
 - **Permissions** are checked on the server for every request. Anything not granted is refused.
 - **Activity log:** who opened a patient's record, and every change, sign-in and refusal. The database

@@ -5,11 +5,14 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "vercel-build": "node scripts/vercel-build.mjs",
     "start": "next start",
     "lint": "eslint",
     "postinstall": "prisma generate",
     "backup": "tsx --env-file-if-exists=.env scripts/backup.ts",
+    "backup:live": "tsx --env-file=.env.live scripts/backup.ts create",
     "create-hospital": "tsx --env-file-if-exists=.env scripts/create-hospital.ts",
+    "remove-demo": "tsx --env-file-if-exists=.env scripts/remove-demo.ts",
     "license": "tsx scripts/license.ts",
     "migrate": "prisma migrate deploy"
   },

@@ -5,6 +5,7 @@ import { audit } from '@/lib/server/audit';
 import { prisma } from '@/lib/server/db';
 import { hashPin, verifyPin } from '@/lib/server/pin';
 import { throttle } from '@/lib/server/throttle';
+import { pinProblem } from '../staff/logic';
 import { requireGoodPin } from '../staff/server';
 import type { pinChangeInput, signInInput } from './input';
 import type { SessionUser } from './types';
@@ -41,6 +42,11 @@ export async function signIn(request: NextRequest, input: z.infer<typeof signInI
       });
       await audit(db, request, { hospitalId, kind: 'SIGN_IN_FAILED', summary: locks ? 'Wrong PIN. Sign-in locked for 15 minutes' : 'Wrong PIN', user });
       return wrong;
+    }
+    // The demo staff all have a well-known PIN. It must never open a live system.
+    if (process.env.NODE_ENV === 'production' && pinProblem(pin)) {
+      await audit(db, request, { hospitalId, kind: 'DENIED', summary: 'Sign-in refused: the PIN is too easy for a live system', user });
+      return new AppError('This PIN is too easy to guess for a live system. Ask an administrator to set a new one.', 403);
     }
     await db.staff.update({ where: { id: staff.id }, data: { failedSignIns: 0, lockedUntil: null } });
     await audit(db, request, { hospitalId, kind: 'SIGN_IN', summary: 'Signed in', user });
