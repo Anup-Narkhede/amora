@@ -1,0 +1,300 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  DOCTOR
+  RECEPTIONIST
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum Department {
+  AYURVEDA
+  PANCHAKARMA
+  GENERAL_MEDICINE
+}
+
+enum AppointmentStatus {
+  SCHEDULED
+  CONFIRMED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum MedicineType {
+  MODERN
+  AYURVEDIC_KWATHA
+  AYURVEDIC_CHURNA
+  AYURVEDIC_TAILA
+  AYURVEDIC_VATI_GULIKA
+  AYURVEDIC_BHASMA
+  OTHER
+}
+
+enum PanchakarmaType {
+  ABHYANGA
+  SHIRODHARA
+  VAMANA
+  VIRECHANA
+  BASTI
+  NASYA
+  RAKTAMOKSHANA
+}
+
+enum SessionStatus {
+  PLANNED
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  PARTIAL
+  PAID
+  CANCELLED
+}
+
+enum TransactionType {
+  IN
+  OUT
+  ADJUSTMENT
+}
+
+model Tenant {
+  id        String   @id @default(uuid())
+  name      String
+  slug      String?  @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users             User[]
+  patients          Patient[]
+  doctors           Doctor[]
+  appointments      Appointment[]
+  prescriptions     Prescription[]
+  panchakarmaPlans  PanchakarmaPlan[]
+  invoices          Invoice[]
+  inventoryItems    InventoryItem[]
+  stockTransactions StockTransaction[]
+}
+
+model User {
+  id        String   @id @default(uuid())
+  tenantId  String?
+  email     String   @unique
+  password  String
+  fullName  String?
+  role      Role     @default(ADMIN)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+}
+
+model Patient {
+  id        String   @id @default(uuid())
+  tenantId  String
+  uhid      String
+  fullName  String
+  gender    Gender
+  dob       DateTime
+  phone     String
+  email     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant           Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  appointments     Appointment[]
+  prescriptions    Prescription[]
+  panchakarmaPlans PanchakarmaPlan[]
+  invoices         Invoice[]
+
+  @@unique([tenantId, uhid])
+}
+
+model Doctor {
+  id                 String      @id @default(uuid())
+  tenantId           String
+  fullName           String
+  email              String
+  phone              String
+  registrationNumber String
+  specialization     String
+  department         Department? @default(AYURVEDA)
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+
+  tenant           Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  appointments     Appointment[]
+  prescriptions    Prescription[]
+  panchakarmaPlans PanchakarmaPlan[]
+}
+
+model Appointment {
+  id        String            @id @default(uuid())
+  tenantId  String
+  patientId String
+  doctorId  String
+  date      DateTime
+  timeSlot  String
+  status    AppointmentStatus @default(SCHEDULED)
+  reason    String?
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  patient      Patient       @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  doctor       Doctor        @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  prescription Prescription?
+  invoices     Invoice[]
+}
+
+model Prescription {
+  id              String   @id @default(uuid())
+  tenantId        String
+  appointmentId   String?  @unique
+  patientId       String
+  doctorId        String
+  chiefComplaints String?
+  diagnosis       String?
+  prakriti        String?
+  agni            String?
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  tenant           Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  appointment      Appointment?       @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+  patient          Patient            @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  doctor           Doctor             @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  items            PrescriptionItem[]
+  panchakarmaPlans PanchakarmaPlan[]
+}
+
+model PrescriptionItem {
+  id             String       @id @default(uuid())
+  prescriptionId String
+  medicineType   MedicineType @default(MODERN)
+  medicineName   String
+  dosage         String
+  frequency      String
+  duration       String
+  instructions   String?
+
+  prescription Prescription @relation(fields: [prescriptionId], references: [id], onDelete: Cascade)
+}
+
+model PanchakarmaPlan {
+  id             String          @id @default(uuid())
+  tenantId       String
+  patientId      String
+  doctorId       String
+  prescriptionId String?
+  procedureType  PanchakarmaType
+  totalDays      Int             @default(7)
+  startDate      DateTime
+  notes          String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  tenant       Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  patient      Patient              @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  doctor       Doctor               @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  prescription Prescription?        @relation(fields: [prescriptionId], references: [id], onDelete: SetNull)
+  sessions     PanchakarmaSession[]
+}
+
+model PanchakarmaSession {
+  id            String        @id @default(uuid())
+  planId        String
+  dayNumber     Int
+  scheduledDate DateTime
+  status        SessionStatus @default(PLANNED)
+  therapistName String?
+  remarks       String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  plan PanchakarmaPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+}
+
+model Invoice {
+  id            String        @id @default(uuid())
+  tenantId      String
+  patientId     String
+  appointmentId String?
+  invoiceNumber String        @unique
+  billingType   String        @default("INTERIM") // 'INTERIM' or 'DISCHARGE'
+  subtotal      Float
+  gstTax        Float         @default(0)
+  grandTotal    Float
+  advancePaid   Float         @default(0)
+  balanceDue    Float
+  paymentMode   String        @default("UPI / QR")
+  isGst         Boolean       @default(false)
+  status        PaymentStatus @default(PENDING)
+  notes         String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  tenant      Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  patient     Patient       @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  appointment Appointment?  @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+  items       InvoiceItem[]
+}
+
+model InvoiceItem {
+  id          String   @id @default(uuid())
+  invoiceId   String
+  category    String   @default("General")
+  description String
+  quantity    Int      @default(1)
+  unitPrice   Float
+  totalPrice  Float
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+}
+
+model InventoryItem {
+  id            String        @id @default(uuid())
+  tenantId      String
+  name          String
+  category      MedicineType  @default(AYURVEDIC_TAILA)
+  batchNumber   String?
+  stockQuantity Int           @default(0)
+  reorderLevel  Int           @default(10)
+  unitPrice     Float
+  unitOfMeasure String?
+  expiryDate    DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  tenant        Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  transactions  StockTransaction[]
+}
+
+model StockTransaction {
+  id              String          @id @default(uuid())
+  tenantId        String
+  inventoryItemId String
+  type            TransactionType
+  quantity        Int
+  remarks         String?
+  createdAt       DateTime        @default(now())
+
+  tenant        Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id], onDelete: Cascade)
+}

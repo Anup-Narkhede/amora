@@ -1,0 +1,21 @@
+{
+  "name": "hms",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace web",
+    "build": "npm run build --workspace web",
+    "typecheck": "tsc --noEmit -p apps/web && tsc --noEmit -p E2E",
+    "test:unit": "vitest run --config E2E/vitest.config.mts",
+    "test:e2e": "playwright test --config E2E/playwright.config.ts",
+    "test": "npm run test:unit && npm run test:e2e"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
+  }
+}

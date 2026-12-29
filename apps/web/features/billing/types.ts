@@ -1,0 +1,33 @@
+export interface LineItem {
+  description: string;
+  amount: number;
+}
+
+export interface Invoice {
+  id: string;
+  invoiceNo: string;
+  patientId?: string;
+  patientName: string;
+  uhid?: string;
+  serviceName: string;
+  items?: LineItem[];
+  amount: number;
+  status: string;
+  paymentMode: string;
+  date: string;
+}
+
+export interface TherapyOption {
+  id: string;
+  name: string;
+  rate: number;
+  source: 'CATALOG' | 'SCHEDULED_IPD' | 'DIET_LOG';
+  meta?: string;
+}
+
+export interface PendingCharge {
+  id: string;
+  description: string;
+  qty: number;
+  unitPrice: number;
+}
