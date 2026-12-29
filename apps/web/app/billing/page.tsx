@@ -1,6 +1,7 @@
 'use client';
 
-import { FileText, IndianRupee, Plus, Printer, ReceiptIndianRupee } from 'lucide-react';
+import { ChartColumn, FileText, IndianRupee, Plus, Printer, ReceiptIndianRupee } from 'lucide-react';
+import Link from 'next/link';
 import { useState } from 'react';
 import { Page, PageHeader, PageLoading, Section, StatCard } from '@/components/app/page';
 import { usePrint } from '@/components/print/print';
@@ -11,6 +12,7 @@ import { totalRevenue } from '@/features/billing/logic';
 import { invoiceStore } from '@/features/billing/store';
 import { isPendingSettlement } from '@/features/patients/logic';
 import { patientStore } from '@/features/patients/store';
+import { can } from '@/features/session/logic';
 import { useSession } from '@/features/session/useSession';
 import { useCollection } from '@/lib/hooks';
 import { formatRupees } from '@/lib/money';
@@ -28,6 +30,9 @@ export default function BillingPage() {
   return (
     <Page>
       <PageHeader title="Billing" description="Invoices and payments">
+        {can(session.user, 'reports', 'view') && (
+          <Button asChild variant="outline"><Link href="/reports"><ChartColumn /> Growth and analysis</Link></Button>
+        )}
         <Button disabled={patientsLoading} onClick={() => setCreating(true)}><Plus /> New invoice</Button>
       </PageHeader>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">

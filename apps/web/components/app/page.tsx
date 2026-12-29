@@ -56,18 +56,21 @@ export function Section({ title, description, actions, children, padded = false 
   );
 }
 
-export function StatCard({ label, value, icon: Icon, tone = 'text-primary' }: {
+export function StatCard({ label, value, icon: Icon, tone = 'text-primary', note }: {
   label: string;
   value: ReactNode;
   icon: LucideIcon;
   tone?: string;
+  /** A line under the value, such as the change since last year. */
+  note?: ReactNode;
 }) {
   return (
     <Card size="sm">
-      <CardContent className="flex items-center justify-between gap-3">
+      <CardContent className="flex items-start justify-between gap-3">
         <dl>
           <dt className="text-xs text-muted-foreground">{label}</dt>
           <dd className="mt-0.5 text-2xl font-semibold tabular-nums">{value}</dd>
+          {note && <dd className="mt-1 text-xs text-muted-foreground">{note}</dd>}
         </dl>
         <Icon aria-hidden className={cn('size-5 shrink-0', tone)} />
       </CardContent>

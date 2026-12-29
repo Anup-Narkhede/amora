@@ -1,6 +1,7 @@
 /**
  * Runs PostgreSQL for local development, with no separate install.
  *   start  start it if needed, update the tables, and add demo data to an empty database
+ *   sample add a separate hospital with two years of made-up invoices, to try the reports
  *   stop   stop it
  *   reset  delete all local data, then start again
  * If DATABASE_URL points to another server, that server is used and never started, stopped or reset.
@@ -99,6 +100,10 @@ async function start() {
 const command = process.argv[2];
 if (command === 'start') {
   await start();
+} else if (command === 'sample') {
+  await start();
+  run('tsx/dist/cli.mjs', ['prisma/sample.ts'], url.href);
+  console.log('Sign in to "Sample Hospital (made-up figures)" with PIN 1234 to see it.');
 } else if (command === 'stop') {
   await stopServer();
   console.log('Database stopped');
@@ -108,6 +113,6 @@ if (command === 'start') {
   rmSync(HOME, { recursive: true, force: true });
   await start();
 } else {
-  console.error('Usage: node scripts/db.mjs start | stop | reset');
+  console.error('Usage: node scripts/db.mjs start | sample | stop | reset');
   process.exit(1);
 }

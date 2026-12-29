@@ -9,6 +9,7 @@
     "dev": "npm run db:start && npm run dev --workspace web",
     "build": "npm run build --workspace web",
     "db:start": "node scripts/db.mjs start",
+    "db:sample": "node scripts/db.mjs sample",
     "db:stop": "node scripts/db.mjs stop",
     "db:reset": "node scripts/db.mjs reset",
     "typecheck": "tsc --noEmit -p apps/web && tsc --noEmit -p E2E",

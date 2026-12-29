@@ -20,6 +20,7 @@ background after you stop the app.
 | Command | What it does |
 |---|---|
 | `npm run db:start` | Starts the database and applies any new table changes |
+| `npm run db:sample` | Adds a separate hospital with two years of made-up invoices, to try the reports |
 | `npm run db:stop` | Stops the database. Your data is kept. |
 | `npm run db:reset` | **Deletes all local data** and starts again with demo data |
 

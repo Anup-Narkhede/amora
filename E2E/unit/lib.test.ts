@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addDays, formatDate, isSameDay, parseDate, todayLocal } from '@/lib/dates';
 import { nextNumber } from '@/lib/ids';
-import { formatRupees, parsePrice } from '@/lib/money';
+import { formatRupees, formatRupeesShort, parsePrice } from '@/lib/money';
 
 describe('parsePrice', () => {
   it.each([
@@ -55,3 +55,6 @@ describe('nextNumber (B8)', () => {
 
 it.each([[1500, '₹1,500'], [150000.5, '₹1,50,000.50'], ['700', '₹700'], [0, '₹0'], ['bad', '₹0']])(
   'formatRupees(%j) → %s', (amount, expected) => expect(formatRupees(amount)).toBe(expected));
+
+it.each([[0, '₹0'], [950, '₹950'], [20000, '₹20K'], [150000, '₹1.5L'], [25000000, '₹2.5Cr']])(
+  'formatRupeesShort(%d) → %s', (amount, expected) => expect(formatRupeesShort(amount)).toBe(expected));

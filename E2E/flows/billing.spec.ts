@@ -28,6 +28,8 @@ test('B2, B4, B11: a discharge bill settles once and reaches Reports', async ({ 
   await expect(dialog.getByText('From this stay')).toHaveCount(0);
 
   await page.goto('/reports');
+  await expect(page.locator('dl', { hasText: 'Income 2026–27' })).toContainText('₹4,300');
+  await page.getByRole('tab', { name: 'Invoices by date' }).click();
   await expect(page.getByText('₹4,300')).toBeVisible(); // 300 + 2,500 demo + 1,500
   await page.getByLabel('From', { exact: true }).fill('2026-10-29');
   await page.getByLabel('To', { exact: true }).fill('2026-10-29');

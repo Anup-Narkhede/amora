@@ -47,7 +47,7 @@ export default function DashboardPage() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Patients" value={patients.data.length} icon={UsersRound} />
         <StatCard label="Beds in use" value={`${countOccupiedBeds(rooms.data)} of ${beds}`} icon={BedDouble} tone="text-info" />
-        <StatCard label="Appointments today" value={todaysAppointments.length} icon={CalendarDays} tone="text-chart-4" />
+        <StatCard label="Appointments today" value={todaysAppointments.length} icon={CalendarDays} tone="text-info" />
         <StatCard label="Bills to settle" value={unpaid.length} icon={ReceiptIndianRupee} tone="text-warning" />
       </div>
 
