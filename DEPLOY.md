@@ -98,5 +98,5 @@ To recover, make an empty database, point `DATABASE_URL` at it, run `npm run mig
 
 ## Updating
 
-Run `npm test`, make a backup, build the image again, and restart. `.github/workflows/ci.yml` also runs every
-check on GitHub each time you push. It doesn't put anything online.
+Run `npm test`, make a backup, build the image again, and restart. Nothing runs the tests
+for you when you push, so run them first.

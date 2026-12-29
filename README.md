@@ -53,7 +53,7 @@ database on your computer. Tests add and delete records, so they refuse to run a
 | **Sign-in** | Our own: PINs hashed with scrypt, and a signed HttpOnly cookie | – |
 | **API documentation** | OpenAPI, shown with Swagger UI | 5.36 |
 | **Tests** | Vitest (rules and API), Playwright (browser), axe (accessibility) | 4.1, 1.66, 4.13 |
-| **Code quality** | ESLint, TypeScript strict checks, GitHub Actions | 9.39 |
+| **Code quality** | ESLint, TypeScript strict checks | 9.39 |
 | **Going online** | Docker | – |
 
 ## Architecture
