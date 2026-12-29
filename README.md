@@ -9,6 +9,8 @@ Data is kept in PostgreSQL. Everything, including the database, runs from this f
 
 ## Run it
 
+**Setting it up on another computer?** Follow [HOW_TO_RUN.md](HOW_TO_RUN.md): one script for Windows, Mac or Linux.
+
 Needs Node.js 20 or newer. PostgreSQL is included, so there's nothing else to install.
 
 ```bash
@@ -28,6 +30,7 @@ background after you stop the app.
 | `npm run db:sample` | Adds a separate hospital with made-up invoices and insurance claims, to try the reports and follow-ups |
 | `npm run backup create` | Saves an encrypted backup in `apps/web/backups`. Starting the database does this once a day. |
 | `npm run backup check <file>` | Restores a backup into a temporary database and compares every record |
+| `npm run zip` | Makes `hms-project.zip` to give to someone. Never zip the folder by hand: it holds your data and keys. |
 | `npm run db:stop` | Stops the database. Your data is kept. |
 | `npm run db:reset` | **Deletes all local data** and starts again with demo data |
 

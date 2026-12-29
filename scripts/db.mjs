@@ -17,13 +17,24 @@ const WEB = path('../apps/web/');
 const ENV_FILE = path('../apps/web/.env');
 const HOME = path('../.postgres/');
 const DATA = `${HOME}data`;
-const LOCAL_PORT = '5433';
+/** The included database uses the first free port from here. */
+const FIRST_PORT = 5433;
+const LAST_PORT = 5452;
+
+const isOpen = (port, host = 'localhost') =>
+  new Promise((resolve) => {
+    const socket = connect(port, host);
+    socket.once('connect', () => (socket.destroy(), resolve(true)));
+    socket.once('error', () => resolve(false));
+  });
 
 if (!existsSync(ENV_FILE)) {
+  let port = FIRST_PORT;
+  while (port < LAST_PORT && (await isOpen(port))) port += 1;
   const secret = () => randomBytes(24).toString('hex');
   writeFileSync(
     ENV_FILE,
-    `DATABASE_URL="postgresql://hms:${secret()}@localhost:${LOCAL_PORT}/hms"\nSESSION_SECRET="${secret()}"\n`,
+    `DATABASE_URL="postgresql://hms:${secret()}@localhost:${port}/hms"\nSESSION_SECRET="${secret()}"\n`,
     { mode: 0o600 }
   );
   console.log('Created apps/web/.env');
@@ -35,14 +46,9 @@ if (!/^BACKUP_KEY=/m.test(readFileSync(ENV_FILE, 'utf8'))) {
 const match = readFileSync(ENV_FILE, 'utf8').match(/^DATABASE_URL\s*=\s*"?([^"\r\n]+)/m);
 if (!match) throw new Error('DATABASE_URL is missing from apps/web/.env');
 const url = new URL(match[1]);
-const isBundled = ['localhost', '127.0.0.1'].includes(url.hostname) && url.port === LOCAL_PORT;
+const isBundled = ['localhost', '127.0.0.1'].includes(url.hostname) && Number(url.port) >= FIRST_PORT && Number(url.port) <= LAST_PORT;
 
-const isRunning = () =>
-  new Promise((resolve) => {
-    const socket = connect(Number(url.port || 5432), url.hostname);
-    socket.once('connect', () => (socket.destroy(), resolve(true)));
-    socket.once('error', () => resolve(false));
-  });
+const isRunning = () => isOpen(Number(url.port || 5432), url.hostname);
 
 async function binaries() {
   const platform = process.platform === 'win32' ? 'windows' : process.platform;
@@ -50,7 +56,10 @@ async function binaries() {
 }
 
 async function startServer() {
-  if (await isRunning()) return;
+  if (await isRunning()) {
+    if (!isBundled || existsSync(`${DATA}/postmaster.pid`)) return;
+    throw new Error(`Another program is using port ${url.port}. Close it, or change the port in DATABASE_URL in apps/web/.env to a free one up to ${LAST_PORT}.`);
+  }
   if (!isBundled) throw new Error(`No database is running at ${url.host}.`);
   const { initdb, pg_ctl } = await binaries();
   if (!existsSync(`${DATA}/PG_VERSION`)) {
@@ -70,7 +79,7 @@ async function startServer() {
   }
   execFileSync(
     pg_ctl,
-    ['start', '-w', '-D', DATA, '-l', `${HOME}server.log`, '-o', `-p ${LOCAL_PORT} -c listen_addresses=localhost`],
+    ['start', '-w', '-D', DATA, '-l', `${HOME}server.log`, '-o', `-p ${url.port} -c listen_addresses=localhost`],
     { stdio: 'ignore' }
   );
 }
