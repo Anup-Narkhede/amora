@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSession } from '@/features/session/useSession';
-import { EMPTY_SETTINGS } from '@/features/settings/logic';
+import { EMPTY_SETTINGS, type HospitalSettings } from '@/features/settings/logic';
 import { settingsStore } from '@/features/settings/store';
 import { errorMessage } from '@/lib/errors';
 import { useQuery } from '@/lib/hooks';
@@ -12,7 +12,11 @@ export default function SettingsPage() {
   const router = useRouter();
   const session = useSession();
   const activeHospitalId = session?.hospitalId ?? '';
-  const { data: saved, error } = useQuery(session?.hospitalId ?? null, settingsStore.get, EMPTY_SETTINGS);
+  const { data: saved, error, loading, reload } = useQuery<HospitalSettings>(
+    session && [session.hospitalId, 'settings'],
+    settingsStore.get,
+    EMPTY_SETTINGS
+  );
 
   const [form, setForm] = useState(EMPTY_SETTINGS);
   const [savedSuccess, setSavedSuccess] = useState(false);
@@ -29,6 +33,7 @@ export default function SettingsPage() {
     setSavedSuccess(false);
     try {
       await settingsStore.save(form);
+      await reload();
       setSavedSuccess(true);
       clearTimeout(successTimerRef.current);
       successTimerRef.current = setTimeout(() => setSavedSuccess(false), 3000);
@@ -191,6 +196,7 @@ export default function SettingsPage() {
         <div className="flex justify-end pt-4 border-t border-slate-800">
           <button
             type="submit"
+              disabled={loading || Boolean(error)}
             className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-bold uppercase tracking-wider text-xs shadow-lg transition-colors"
           >
             Save Hospital Settings

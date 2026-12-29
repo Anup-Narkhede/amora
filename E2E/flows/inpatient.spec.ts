@@ -1,6 +1,4 @@
-import { expect, test } from '@playwright/test';
-import {
-  admit, discharge, field, openIpd, orderMeal, registerPatient, row, scheduleTherapy, signInToDashboard,
+import { expect, test, admit, discharge, field, openIpd, orderMeal, registerPatient, row, scheduleTherapy, signInToDashboard,
 } from './helpers';
 
 test('B1: admitting a demo patient fills the bed and keeps every other patient', async ({ page }) => {

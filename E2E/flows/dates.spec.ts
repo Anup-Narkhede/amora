@@ -1,5 +1,4 @@
-import { expect, test } from '@playwright/test';
-import { signInToDashboard } from './helpers';
+import { expect, test, signInToDashboard } from './helpers';
 
 test('B9: "today" follows Indian time, not UTC', async ({ page }) => {
   // 2:00 am on 11 Nov in India is still 10 Nov in UTC.

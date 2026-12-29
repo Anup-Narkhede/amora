@@ -3,8 +3,8 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { DIET_STATUSES } from '@/features/ipd/logic';
-import { listMealOrders, type MealOrder } from '@/features/ipd/service';
-import { dietStore } from '@/features/ipd/store';
+import { mealOrderStore } from '@/features/ipd/store';
+import type { MealOrder } from '@/features/ipd/types';
 import { can } from '@/features/session/logic';
 import { useSession } from '@/features/session/useSession';
 import { useFacility } from '@/features/settings/useFacility';
@@ -20,6 +20,7 @@ export default function KitchenDashboardPage() {
   const facilitySubtitle = `${useFacility()?.hospitalName ?? ''} • Live Hospital Food Operations`;
 
   const [showAllDates, setShowAllDates] = useState(false);
+  const date = showAllDates ? null : todayLocal();
   const [actionNotice, setStatusNotice] = useState('');
   const {
     data: activeIpdDietOrders,
@@ -27,8 +28,8 @@ export default function KitchenDashboardPage() {
     error,
     reload,
   } = useQuery<MealOrder[]>(
-    session && `${session.hospitalId}/${showAllDates ? 'all' : 'today'}`,
-    () => listMealOrders(showAllDates ? null : todayLocal()),
+    session && [session.hospitalId, 'meal-orders', date],
+    () => mealOrderStore.list(date),
     []
   );
   const statusNotice = actionNotice || error;
@@ -40,7 +41,7 @@ export default function KitchenDashboardPage() {
     }
     setStatusNotice('');
     try {
-      await dietStore({ id: order.patientId, uhid: order.patientUhid }).update(order.id, { status });
+      await mealOrderStore.setStatus(order.id, status);
       await reload();
     } catch (err) {
       setStatusNotice(errorMessage(err));
@@ -144,7 +145,7 @@ export default function KitchenDashboardPage() {
               </thead>
               <tbody className="divide-y divide-slate-800 print:divide-slate-300">
                 {activeIpdDietOrders.map((order) => (
-                  <tr key={`${order.patientId}-${order.id}`} className="hover:bg-slate-900/50 print:hover:bg-transparent">
+                  <tr key={order.id} className="hover:bg-slate-900/50 print:hover:bg-transparent">
                     <td className="p-3 font-bold text-amber-300 print:text-black">{order.roomInfo || 'IPD Ward'}</td>
                     <td className="p-3 font-bold text-white print:text-black">
                       <button

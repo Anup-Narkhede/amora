@@ -2,13 +2,11 @@
 
 import React, { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { createDiet, createSoapNote, createVitals } from '@/features/ipd/logic';
-import { dischargePatient, scheduleTherapy } from '@/features/ipd/service';
-import { dietStore, loadCareRecord, soapNoteStore, vitalsStore } from '@/features/ipd/store';
-import type { CareRecord, SoapNote } from '@/features/ipd/types';
+import { careStore } from '@/features/ipd/store';
+import type { CareRecord } from '@/features/ipd/types';
 import { patientStore } from '@/features/patients/store';
 import type { Patient } from '@/features/patients/types';
-import { can, displayName, isPhysicianOrAdmin } from '@/features/session/logic';
+import { can, isPhysicianOrAdmin } from '@/features/session/logic';
 import { useSession } from '@/features/session/useSession';
 import { therapistOptions as listTherapists } from '@/features/staff/logic';
 import { staffStore } from '@/features/staff/store';
@@ -19,7 +17,6 @@ type Notice = { type: 'success' | 'error' | 'warn'; text: string };
 
 interface IpdChart extends CareRecord {
   patient: Patient | null;
-  soapNotes: SoapNote[];
 }
 
 const EMPTY_CHART: IpdChart = { patient: null, vitals: [], diets: [], therapies: [], soapNotes: [] };
@@ -27,8 +24,7 @@ const EMPTY_CHART: IpdChart = { patient: null, vitals: [], diets: [], therapies:
 async function loadIpdChart(patientId: string): Promise<IpdChart> {
   const patient = await patientStore.get(patientId);
   if (!patient) return EMPTY_CHART;
-  const [care, soapNotes] = await Promise.all([loadCareRecord(patient), soapNoteStore(patient).list()]);
-  return { patient, ...care, soapNotes };
+  return { patient, ...(await careStore.get(patient.id)) };
 }
 
 export default function IpdCommandCenterPage() {
@@ -36,7 +32,7 @@ export default function IpdCommandCenterPage() {
   const patientId = decodeURIComponent(String(useParams()?.id ?? ''));
   const session = useSession('ipd');
   const { data, loading, error, reload } = useQuery(
-    session && `${session.hospitalId}/${patientId}`,
+    session && [session.hospitalId, 'ipd', patientId],
     () => loadIpdChart(patientId),
     EMPTY_CHART
   );
@@ -61,9 +57,8 @@ export default function IpdCommandCenterPage() {
   const therapistOptions = listTherapists(staff);
   const assignedTherapist = therapistOptions.includes(chosenTherapist) ? chosenTherapist : therapistOptions[0];
 
-  const canEditIpd = can(session?.user, 'ipd', 'edit', { requireGrant: true });
+  const canEditIpd = can(session?.user, 'ipd', 'edit');
   const canWriteSoapNotes = isPhysicianOrAdmin(session?.user);
-  const userName = displayName(session?.user ?? null, 'Staff');
 
   /** Runs one action on the chart, then refreshes it and reports the outcome. */
   const perform = async (allowed: boolean, denied: string, success: string, action: (patient: Patient) => Promise<unknown>) => {
@@ -88,7 +83,7 @@ export default function IpdCommandCenterPage() {
   const handleSaveVitals = async (e: React.FormEvent) => {
     e.preventDefault();
     await perform(canEditIpd, NO_EDIT, 'Shift vitals recorded.', (current) =>
-      vitalsStore(current).create(createVitals({ bp, temp, pulse, spo2, nurse: userName }))
+      careStore.addVitals(current.id, { bp, temp, pulse, spo2 })
     );
   };
 
@@ -98,7 +93,7 @@ export default function IpdCommandCenterPage() {
       canEditIpd,
       NO_EDIT,
       'Pathya Aahar meal directive dispatched to Kitchen.',
-      async (current) => dietStore(current).create(createDiet(mealType, dietDirectives))
+      (current) => careStore.addDiet(current.id, { meal: mealType, directives: dietDirectives })
     );
     if (saved) setDietDirectives('');
   };
@@ -106,7 +101,7 @@ export default function IpdCommandCenterPage() {
   const handleScheduleTherapy = async (e: React.FormEvent) => {
     e.preventDefault();
     await perform(canEditIpd, NO_EDIT, 'Panchakarma therapy scheduled and synced with Billing Desk.', (current) =>
-      scheduleTherapy(current, procedureName, assignedTherapist)
+      careStore.addTherapy(current.id, { procedure: procedureName, therapist: assignedTherapist })
     );
   };
 
@@ -116,7 +111,7 @@ export default function IpdCommandCenterPage() {
       canWriteSoapNotes,
       'Clinical Access Denied: Doctor SOAP Notes can only be authored by Registered Physicians.',
       'Doctor SOAP round note recorded and sealed.',
-      async (current) => soapNoteStore(current).create(createSoapNote(soapNote, userName))
+      (current) => careStore.addSoapNote(current.id, { note: soapNote })
     );
     if (saved) setSoapNote('');
   };
@@ -132,7 +127,7 @@ export default function IpdCommandCenterPage() {
       canEditIpd,
       'Action Blocked: Only authorized medical staff with edit privileges can process discharge.',
       'Patient discharged.',
-      (current) => dischargePatient(current.id)
+      (current) => careStore.discharge(current.id)
     );
     if (discharged) router.push('/billing');
   };

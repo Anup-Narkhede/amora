@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Sidebar from '@/components/Sidebar';
-import { createAppointment, type Appointment } from '@/features/appointments/logic';
+import type { Appointment } from '@/features/appointments/logic';
 import { appointmentStore } from '@/features/appointments/store';
 import { patientStore } from '@/features/patients/store';
 import { displayName } from '@/features/session/logic';
@@ -19,7 +19,7 @@ export default function AppointmentsPage() {
   const session = useSession();
   const hospitalId = session?.hospitalId ?? null;
   const activeHospitalId = hospitalId ?? '';
-  const { data: patients } = useCollection(hospitalId, patientStore);
+  const { data: patients, loading: patientsLoading } = useCollection(hospitalId, patientStore);
   const { data: appointments, loading, error, reload } = useCollection(hospitalId, appointmentStore);
 
   const [showModal, setShowModal] = useState(false);
@@ -49,9 +49,7 @@ export default function AppointmentsPage() {
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const appointment = await appointmentStore.create(
-        createAppointment(form, patients.find((patient) => patient.id === form.patientId))
-      );
+      const appointment = await appointmentStore.create(form);
       await reload();
       setShowModal(false);
       setForm((prev) => ({
@@ -104,6 +102,7 @@ export default function AppointmentsPage() {
           </div>
           <button
             type="button"
+            disabled={patientsLoading}
             onClick={() => setShowModal(true)}
             className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-sm rounded-lg shadow-lg shadow-emerald-900/30 transition-colors"
           >

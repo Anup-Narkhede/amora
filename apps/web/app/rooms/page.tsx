@@ -2,7 +2,6 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { createRoom, toggleRoomStatus } from '@/features/rooms/logic';
 import { roomStore } from '@/features/rooms/store';
 import { can } from '@/features/session/logic';
 import { useSession } from '@/features/session/useSession';
@@ -37,9 +36,7 @@ export default function RoomsMasterPage() {
       return;
     }
     try {
-      const room = await roomStore.create((existing) =>
-        createRoom({ roomNumber, roomType, dailyRate, bedCapacity }, existing)
-      );
+      const room = await roomStore.create({ roomNumber, roomType, dailyRate, bedCapacity });
       await reload();
       setShowAddModal(false);
       setRoomNumber('');
@@ -58,7 +55,7 @@ export default function RoomsMasterPage() {
       return;
     }
     try {
-      await roomStore.update(id, toggleRoomStatus);
+      await roomStore.update(id, { toggleStatus: true });
       await reload();
     } catch (err) {
       setStatusNotice(errorMessage(err));

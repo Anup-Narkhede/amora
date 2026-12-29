@@ -1,0 +1,368 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum CareStatus {
+  OUTPATIENT
+  ADMITTED
+  PENDING_SETTLEMENT
+  SETTLED
+}
+
+enum AppointmentStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+}
+
+enum ProtocolStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+}
+
+/// Each hospital's data is separate. Every record below belongs to exactly one.
+model Hospital {
+  id               String   @id
+  name             String
+  city             String   @default("")
+  phone            String   @default("")
+  address          String   @default("")
+  tagline          String   @default("")
+  email            String   @default("")
+  registrationNo   String   @default("")
+  gstin            String   @default("")
+  primaryPhysician String   @default("")
+  logoBase64       String?
+  licenseKey       String?
+  licenseIssuedTo  String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  staff         Staff[]
+  patients      Patient[]
+  rooms         Room[]
+  admissions    Admission[]
+  consultations Consultation[]
+  vitals        Vitals[]
+  diets         Diet[]
+  therapies     Therapy[]
+  soapNotes     SoapNote[]
+  treatments    Treatment[]
+  inventory     InventoryItem[]
+  appointments  Appointment[]
+  prescriptions Prescription[]
+  protocols     PanchakarmaProtocol[]
+  invoices      Invoice[]
+}
+
+model Staff {
+  id           String   @id
+  hospitalId   String
+  staffName    String
+  roleType     String
+  credentials  String
+  department   String
+  phone        String   @default("")
+  status       String   @default("Active")
+  pinHash      String
+  permissions  Json
+  /// Created with the hospital so someone can sign in and add the real staff.
+  isSetupAdmin Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+
+  @@index([hospitalId, createdAt])
+}
+
+model Patient {
+  id         String     @id
+  hospitalId String
+  uhid       String
+  fullName   String
+  gender     String
+  phone      String
+  email      String     @default("")
+  dob        DateTime?  @db.Date
+  careStatus CareStatus @default(OUTPATIENT)
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+
+  hospital      Hospital              @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  admissions    Admission[]
+  consultations Consultation[]
+  vitals        Vitals[]
+  diets         Diet[]
+  therapies     Therapy[]
+  soapNotes     SoapNote[]
+  appointments  Appointment[]
+  prescriptions Prescription[]
+  protocols     PanchakarmaProtocol[]
+  invoices      Invoice[]
+
+  @@unique([hospitalId, uhid])
+  @@index([hospitalId, createdAt])
+}
+
+model Room {
+  id          String   @id
+  hospitalId  String
+  roomNumber  String
+  roomType    String
+  category    String
+  dailyRate   Decimal  @db.Decimal(12, 2)
+  bedCapacity Int      @default(1)
+  /// Beds blocked by hand, on top of the ones patients are using.
+  heldBeds    Int      @default(0)
+  holdNote    String   @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  hospital   Hospital    @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  admissions Admission[]
+
+  @@unique([hospitalId, roomNumber])
+}
+
+/// One hospital stay. Bed occupancy is counted from stays without a discharge date.
+model Admission {
+  id           String    @id @default(cuid())
+  hospitalId   String
+  patientId    String
+  roomId       String?
+  /// Copied from the room, so the stay still reads correctly if the room is changed or removed.
+  roomNumber   String
+  roomType     String
+  admittedAt   DateTime  @default(now())
+  dischargedAt DateTime?
+
+  hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  patient  Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  room     Room?    @relation(fields: [roomId], references: [id], onDelete: SetNull)
+
+  @@index([patientId, admittedAt])
+  @@index([roomId, dischargedAt])
+}
+
+model Consultation {
+  id                      String   @id
+  hospitalId              String
+  patientId               String
+  bp                      String
+  temperature             String
+  pulse                   String
+  weight                  String
+  respRate                String
+  complaints              String
+  historyOfPresentIllness String
+  naadiPariksha           String
+  prakriti                String
+  agni                    String
+  diagnosis               String
+  pathyaFollow            String
+  prescriptions           Json
+  attendingPhysician      String
+  createdAt               DateTime @default(now())
+
+  hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  patient  Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  @@index([patientId, createdAt])
+}
+
+model Vitals {
+  id         String   @id
+  hospitalId String
+  patientId  String
+  bp         String
+  temp       String
+  pulse      String
+  spo2       String
+  nurse      String
+  createdAt  DateTime @default(now())
+
+  hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  patient  Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  @@index([patientId, createdAt])
+}
+
+model Diet {
+  id         String   @id
+  hospitalId String
+  patientId  String
+  meal       String
+  directives String
+  status     String
+  createdAt  DateTime @default(now())
+
+  hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  patient  Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  @@index([patientId, createdAt])
+}
+
+model Therapy {
+  id         String   @id
+  hospitalId String
+  patientId  String
+  procedure  String
+  therapist  String
+  price      Decimal  @db.Decimal(12, 2)
+  status     String
+  /// Set once billed, so it can't be billed twice.
+  invoiceId  String?
+  createdAt  DateTime @default(now())
+
+  hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  patient  Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  invoice  Invoice? @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+
+  @@index([patientId, createdAt])
+}
+
+model SoapNote {
+  id         String   @id
+  hospitalId String
+  patientId  String
+  note       String
+  physician  String
+  createdAt  DateTime @default(now())
+
+  hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  patient  Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  @@index([patientId, createdAt])
+}
+
+model Treatment {
+  id            String   @id
+  hospitalId    String
+  treatmentName String
+  category      String
+  price         Decimal  @db.Decimal(12, 2)
+  duration      String
+  description   String   @default("")
+  createdAt     DateTime @default(now())
+
+  hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+
+  @@index([hospitalId, createdAt])
+}
+
+model InventoryItem {
+  id            String   @id
+  hospitalId    String
+  name          String
+  category      String
+  stockQuantity Decimal  @db.Decimal(12, 2)
+  unit          String
+  unitPrice     Decimal  @db.Decimal(12, 2)
+  reorderLevel  Decimal  @db.Decimal(12, 2)
+  batchNumber   String
+  expiryDate    DateTime @db.Date
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+
+  @@unique([hospitalId, name, batchNumber])
+  @@index([hospitalId, createdAt])
+}
+
+model Appointment {
+  id                String            @id
+  hospitalId        String
+  patientId         String?
+  patientName       String
+  uhid              String
+  appointmentType   String
+  date              DateTime          @db.Date
+  timeSlot          String
+  therapistOrDoctor String
+  status            AppointmentStatus @default(SCHEDULED)
+  notes             String            @default("")
+  createdAt         DateTime          @default(now())
+
+  hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  patient  Patient? @relation(fields: [patientId], references: [id], onDelete: SetNull)
+
+  @@index([hospitalId, date])
+}
+
+model Prescription {
+  id           String   @id
+  hospitalId   String
+  patientId    String
+  doctorName   String
+  diagnosis    String
+  medications  Json
+  instructions String   @default("")
+  createdAt    DateTime @default(now())
+
+  hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  patient  Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  @@index([hospitalId, createdAt])
+}
+
+model PanchakarmaProtocol {
+  id            String         @id
+  hospitalId    String
+  patientId     String
+  therapyName   String
+  stage         String
+  therapistName String
+  startDate     DateTime       @db.Date
+  totalDays     Int
+  completedDays Int            @default(0)
+  status        ProtocolStatus @default(SCHEDULED)
+  notes         String         @default("")
+  createdAt     DateTime       @default(now())
+
+  hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  patient  Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  @@index([hospitalId, createdAt])
+}
+
+model Invoice {
+  id          String   @id
+  hospitalId  String
+  invoiceNo   String
+  patientId   String?
+  patientName String
+  uhid        String?
+  amount      Decimal  @db.Decimal(12, 2)
+  status      String
+  paymentMode String
+  date        DateTime @db.Date
+  createdAt   DateTime @default(now())
+
+  hospital  Hospital      @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  patient   Patient?      @relation(fields: [patientId], references: [id], onDelete: SetNull)
+  items     InvoiceItem[]
+  therapies Therapy[]
+
+  @@unique([hospitalId, invoiceNo])
+  @@index([hospitalId, createdAt])
+}
+
+model InvoiceItem {
+  id          String  @id @default(cuid())
+  invoiceId   String
+  position    Int
+  description String
+  amount      Decimal @db.Decimal(12, 2)
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([invoiceId, position])
+}

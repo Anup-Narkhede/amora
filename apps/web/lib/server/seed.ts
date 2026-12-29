@@ -1,0 +1,40 @@
+import type { PrismaClient } from '@prisma/client';
+import { createStaff } from '@/features/staff/logic';
+import { insertStaff } from '@/features/staff/server';
+import * as demo from '@/lib/demoData';
+import { newId } from '@/lib/ids';
+import { toDbDate } from './db';
+
+/** Creates a hospital filled with demo data. */
+export async function createDemoHospital(prisma: PrismaClient, id: string, name = demo.DEMO_SETTINGS.hospitalName) {
+  // Lists are shown newest first, so add rows oldest first with distinct times.
+  const start = Date.now();
+  const rows = <T>(prefix: string, items: T[]) =>
+    items.map((item, index) => ({
+      ...item,
+      id: newId(prefix),
+      hospitalId: id,
+      createdAt: new Date(start - index * 1000),
+    }));
+  const { hospitalName: _, ...settings } = demo.DEMO_SETTINGS;
+
+  await prisma.$transaction(async (db) => {
+    await db.hospital.create({ data: { id, name, city: 'Charholi Budruk, Pune', ...settings } });
+    for (const staff of demo.DEMO_STAFF) await insertStaff(db, id, createStaff(staff));
+    await db.patient.createMany({ data: rows('pat', demo.DEMO_PATIENTS) });
+    await db.room.createMany({ data: rows('rm', demo.DEMO_ROOMS) });
+    await db.treatment.createMany({ data: rows('treat', demo.DEMO_TREATMENTS) });
+    await db.inventoryItem.createMany({
+      data: rows('med', demo.DEMO_INVENTORY).map((item) => ({ ...item, expiryDate: toDbDate(item.expiryDate) })),
+    });
+    for (const { items = [], serviceName: _name, date, ...invoice } of rows('inv', demo.DEMO_INVOICES)) {
+      await db.invoice.create({
+        data: {
+          ...invoice,
+          date: toDbDate(date),
+          items: { create: items.map((item, position) => ({ ...item, position })) },
+        },
+      });
+    }
+  });
+}

@@ -23,8 +23,8 @@ export interface Therapy {
   therapist: string;
   price: string;
   status: string;
-  /** Set once the therapy is on an invoice, so it isn't billed again. */
-  invoiceNo?: string;
+  /** On an invoice already, so it must not be billed again. */
+  isBilled: boolean;
 }
 
 export interface SoapNote {
@@ -38,4 +38,11 @@ export interface CareRecord {
   vitals: Vitals[];
   diets: Diet[];
   therapies: Therapy[];
+  soapNotes: SoapNote[];
+}
+
+export interface MealOrder extends Diet {
+  patientId: string;
+  patientName: string;
+  roomInfo: string;
 }

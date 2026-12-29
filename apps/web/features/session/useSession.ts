@@ -1,48 +1,41 @@
 'use client';
 
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
-import { getActiveHospitalId } from '@/services/tenantStorage';
+import { useCallback, useEffect } from 'react';
 import { can } from './logic';
-import { sessionStore } from './store';
-import type { Area, SessionUser } from './types';
+import { SESSION_KEY, sessionStore } from './store';
+import type { Area, Session } from './types';
 
-export interface Session {
-  user: SessionUser;
-  hospitalId: string;
+/** The current session without redirecting: undefined while checking, null when signed out. */
+export function useCurrentSession(): Session | null | undefined {
+  return useQuery({ queryKey: SESSION_KEY, queryFn: sessionStore.get }).data;
 }
 
 /**
- * The signed-in user, or null while checking. Sends signed-out users to the login page, and users
- * who may not view `area` to the dashboard. Checks again when the hospital changes.
+ * The session, or null while checking. Sends signed-out users to the login page, and users who may
+ * not view `area` to the dashboard.
  */
 export function useSession(area?: Area): Session | null {
   const router = useRouter();
-  const [session, setSession] = useState<Session | null>(null);
+  const session = useCurrentSession();
+  const allowed = Boolean(session && (!area || can(session.user, area, 'view')));
 
   useEffect(() => {
-    let active = true;
-    const check = async () => {
-      const hospitalId = getActiveHospitalId();
-      const user = await sessionStore.get().catch((error) => {
-        console.error('Session check failed:', error);
-        return null;
-      });
-      if (!active || hospitalId !== getActiveHospitalId()) return;
-      if (user && (!area || can(user, area, 'view'))) {
-        setSession({ user, hospitalId });
-      } else {
-        setSession(null);
-        router.replace(user ? '/' : '/login');
-      }
-    };
-    void check();
-    window.addEventListener('tenantChanged', check);
-    return () => {
-      active = false;
-      window.removeEventListener('tenantChanged', check);
-    };
-  }, [area, router]);
+    if (session === null) router.replace('/login');
+    else if (session && !allowed) router.replace('/');
+  }, [session, allowed, router]);
 
-  return session;
+  return session && allowed ? session : null;
+}
+
+/** Signs out and clears everything loaded for the previous user. */
+export function useSignOut(): () => Promise<void> {
+  const client = useQueryClient();
+  const router = useRouter();
+  return useCallback(async () => {
+    await sessionStore.signOut();
+    client.clear();
+    router.replace('/login');
+  }, [client, router]);
 }

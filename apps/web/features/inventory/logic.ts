@@ -10,8 +10,8 @@ export interface InventoryItem {
   unit: string;
   unitPrice: number;
   reorderLevel: number;
-  batchNumber?: string;
-  expiryDate?: string;
+  batchNumber: string;
+  expiryDate: string;
 }
 
 export function newBatchCode(): string {
@@ -42,7 +42,10 @@ export interface InventoryInput {
   expiryDate: string;
 }
 
-export function createInventoryItem(input: InventoryInput, existing: InventoryItem[]): InventoryItem {
+export function createInventoryItem(
+  input: InventoryInput,
+  existing: Pick<InventoryItem, 'name' | 'batchNumber'>[]
+): InventoryItem {
   const name = input.name.trim();
   if (!name) throw new AppError('Please enter a valid medicine or formulation name.');
   const batchNumber = input.batchNumber.trim() || newBatchCode();

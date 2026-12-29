@@ -9,6 +9,17 @@ export interface Patient {
   age?: number;
   careStatus: string;
   admissionDate?: string;
+  /** End of the latest stay, once discharged. */
+  dischargedAt?: string;
+}
+
+export interface RxLine {
+  id: string;
+  medicineName: string;
+  dosage: string;
+  timing: string;
+  durationDays: string;
+  anupana: string;
 }
 
 export interface Consultation {
@@ -27,6 +38,6 @@ export interface Consultation {
   agni: string;
   diagnosis: string;
   pathyaFollow: string;
-  prescriptions: any[];
+  prescriptions: RxLine[];
   attendingPhysician: string;
 }

@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { patientStore } from '@/features/patients/store';
-import { blankMedication, createPrescription, type Medication, type Prescription } from '@/features/prescriptions/logic';
+import { blankMedication, type Medication, type Prescription } from '@/features/prescriptions/logic';
 import { prescriptionStore } from '@/features/prescriptions/store';
 import { displayName } from '@/features/session/logic';
 import { useSession } from '@/features/session/useSession';
@@ -18,7 +18,7 @@ export default function PrescriptionsPage() {
   const hospitalId = session?.hospitalId ?? null;
   const activeHospitalId = hospitalId ?? '';
   const facilityInfo = useFacility() ?? EMPTY_SETTINGS;
-  const { data: patients } = useCollection(hospitalId, patientStore);
+  const { data: patients, loading: patientsLoading } = useCollection(hospitalId, patientStore);
   const { data: prescriptions, loading, error: loadError, reload } = useCollection(hospitalId, prescriptionStore);
 
   const [showModal, setShowModal] = useState(false);
@@ -54,9 +54,13 @@ export default function PrescriptionsPage() {
     setError('');
     setStatusNotice('');
     try {
-      const prescription = await prescriptionStore.create(
-        createPrescription({ doctorName, diagnosis, instructions, medications }, selectedPatient)
-      );
+      const prescription = await prescriptionStore.create({
+        patientId,
+        doctorName,
+        diagnosis,
+        instructions,
+        medications,
+      });
       await reload();
       setShowModal(false);
       setDiagnosis('');
@@ -100,6 +104,7 @@ export default function PrescriptionsPage() {
         </div>
         <button
           type="button"
+          disabled={patientsLoading}
           onClick={() => {
             setError('');
             setShowModal(true);

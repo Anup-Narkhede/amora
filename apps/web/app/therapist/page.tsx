@@ -3,9 +3,8 @@
 import React from 'react';
 import { useRouter } from 'next/navigation';
 import type { ScheduledTherapy } from '@/features/schedule/logic';
-import { loadTherapistSchedule } from '@/features/schedule/service';
+import { scheduleStore } from '@/features/schedule/store';
 import { useSession } from '@/features/session/useSession';
-import { todayLocal } from '@/lib/dates';
 import { useQuery } from '@/lib/hooks';
 
 export default function TherapistDashboardPage() {
@@ -16,7 +15,7 @@ export default function TherapistDashboardPage() {
     data: therapyList,
     loading,
     error: statusNotice,
-  } = useQuery<ScheduledTherapy[]>(session?.hospitalId ?? null, () => loadTherapistSchedule(todayLocal()), []);
+  } = useQuery<ScheduledTherapy[]>(session && [session.hospitalId, 'schedule'], scheduleStore.list, []);
 
   if (!session) {
     return <div className="min-h-screen bg-[#070b14]" />;

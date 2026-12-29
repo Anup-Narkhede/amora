@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { adjustStock, createInventoryItem, defaultExpiryDate, newBatchCode } from '@/features/inventory/logic';
+import { defaultExpiryDate, newBatchCode } from '@/features/inventory/logic';
 import { inventoryStore } from '@/features/inventory/store';
 import { can } from '@/features/session/logic';
 import { useSession } from '@/features/session/useSession';
@@ -41,8 +41,16 @@ export default function InventoryPage() {
     setError('');
     setStatusNotice('');
     try {
-      const input = { name, category, unit, stockQuantity, unitPrice, reorderLevel, batchNumber, expiryDate };
-      await inventoryStore.create((existing) => createInventoryItem(input, existing));
+      await inventoryStore.create({
+        name,
+        category,
+        unit,
+        stockQuantity,
+        unitPrice,
+        reorderLevel,
+        batchNumber,
+        expiryDate,
+      });
       await reload();
       setShowModal(false);
       setName('');
@@ -65,7 +73,7 @@ export default function InventoryPage() {
     }
     setStatusNotice('');
     try {
-      await inventoryStore.update(id, (item) => adjustStock(item, delta));
+      await inventoryStore.update(id, { delta });
       await reload();
     } catch (err) {
       setStatusNotice(errorMessage(err));

@@ -1,5 +1,6 @@
-import { KEYS } from '@/lib/storageKeys';
-import { createCollection } from '@/lib/store';
-import type { Prescription } from './logic';
+import { apiCollection } from '@/lib/collection';
+import type { Prescription, PrescriptionInput } from './logic';
 
-export const prescriptionStore = createCollection<Prescription>(KEYS.prescriptions);
+export const prescriptionStore = apiCollection<Prescription, PrescriptionInput & { patientId: string }>(
+  'prescriptions'
+);

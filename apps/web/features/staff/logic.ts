@@ -36,28 +36,28 @@ export function createStaff(input: StaffInput): Staff {
     department: input.department?.trim() || input.roleType,
     phone: input.phone?.trim() ?? '',
     status: 'Active',
+    permissions: DEFAULT_PERMISSIONS,
+    isSetupAdmin: false,
   };
 }
 
-/** The sign-in used to set up a hospital that has no staff yet. */
-export function bootstrapAdmin(facilityLabel: string): Staff {
+/** The first sign-in of a new hospital, used to add the real staff. */
+export function setupAdmin(hospitalName: string): Staff {
   return {
-    id: 'facility-admin-setup',
+    id: newId('staff'),
     staffName: 'Hospital Facility Admin',
     roleType: 'Facility Administrator',
-    credentials: `Initial Portal Setup • ${facilityLabel}`,
+    credentials: `Initial Portal Setup • ${hospitalName}`,
     department: 'Administration',
-    pin: DEFAULT_PIN,
-    isBootstrapAdmin: true,
+    phone: '',
+    status: 'Active',
+    permissions: DEFAULT_PERMISSIONS,
+    isSetupAdmin: true,
   };
 }
 
 export function isValidPinFormat(pin: string): boolean {
   return /^\d{4,6}$/.test(pin.trim());
-}
-
-export function pinMatches(staff: Staff, pin: string): boolean {
-  return pin.trim() === (String(staff.pin ?? '').trim() || DEFAULT_PIN);
 }
 
 /** Turning edit on also turns view on. */

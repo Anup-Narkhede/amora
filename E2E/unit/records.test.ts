@@ -4,7 +4,8 @@ import { adjustStock, createInventoryItem, defaultExpiryDate } from '@/features/
 import { createProtocol, logDayCompleted } from '@/features/panchakarma/logic';
 import { blankMedication, createPrescription } from '@/features/prescriptions/logic';
 import { buildDays, buildSchedule } from '@/features/schedule/logic';
-import { cleanSettings, EMPTY_SETTINGS, resolveFacility } from '@/features/settings/logic';
+import { cleanSettings, EMPTY_SETTINGS } from '@/features/settings/logic';
+import { licenseSignature, verifyLicense } from '@/features/license/logic';
 import { createTreatment } from '@/features/treatments/logic';
 import { patient } from '../fixtures/records';
 
@@ -90,15 +91,20 @@ it('createTreatment needs a name and price', () => {
   for (const price of ['', '-1', 'abc']) expect(() => createTreatment({ ...input, price })).toThrow('valid treatment');
 });
 
-describe('settings', () => {
-  it('needs a name, phone and address', () => {
-    expect(() => cleanSettings(EMPTY_SETTINGS)).toThrow('required');
-    expect(cleanSettings({ ...EMPTY_SETTINGS, hospitalName: ' A ', phone: '1', address: 'x' }).hospitalName).toBe('A');
-  });
-  it('falls back to the directory, then the ID, never to another hospital', () => {
-    const profile = { id: 'h1', name: 'Apex', city: 'Mumbai', createdAt: '' };
-    expect(resolveFacility('h1', null, profile)).toMatchObject({ hospitalName: 'Apex', city: 'Mumbai', gstin: '' });
-    expect(resolveFacility('h1', null).hospitalName).toBe('Hospital Facility (h1)');
-    expect(resolveFacility('h1', { hospitalName: 'Apex Pune' }, profile).hospitalName).toBe('Apex Pune');
+it('settings need a name, phone and address', () => {
+  expect(() => cleanSettings(EMPTY_SETTINGS)).toThrow('required');
+  expect(cleanSettings({ ...EMPTY_SETTINGS, hospitalName: ' A ', phone: '1', address: 'x' }).hospitalName).toBe('A');
+});
+
+describe('verifyLicense', () => {
+  const now = new Date(2026, 11, 29);
+  const key = (expiry: string) => `HMS-MULTIPRO-${expiry}-AMORA-${licenseSignature('MULTIPRO', expiry, 'AMORA')}`;
+  it('treats no key as a trial', () => expect(verifyLicense(null, now)).toMatchObject({ isValid: true, statusMessage: 'Trial Subscription Active' }));
+  it('accepts a signed, current key', () => expect(verifyLicense(key('20271231'), now).isValid).toBe(true));
+  it('rejects expired, altered and malformed keys', () => {
+    expect(verifyLicense(key('20261201'), now).statusMessage).toContain('Expired');
+    expect(verifyLicense(key('20271231').replace('2027', '2030'), now).statusMessage).toContain('Mismatch');
+    expect(verifyLicense(key('20271340'), now).statusMessage).toContain('Expiry Date');
+    expect(verifyLicense('nonsense', now).isValid).toBe(false);
   });
 });

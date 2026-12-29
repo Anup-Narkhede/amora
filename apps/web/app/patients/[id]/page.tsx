@@ -2,14 +2,9 @@
 
 import React, { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { admitToRoom } from '@/features/ipd/service';
+import { careStore } from '@/features/ipd/store';
 import * as patientLogic from '@/features/patients/logic';
-import {
-  consultationStore,
-  dischargeSummaryStore,
-  patientStore,
-  type DischargeSummary,
-} from '@/features/patients/store';
+import { consultationStore, patientStore } from '@/features/patients/store';
 import type { Consultation, Patient } from '@/features/patients/types';
 import { roomStore } from '@/features/rooms/store';
 import type { Room } from '@/features/rooms/types';
@@ -18,7 +13,6 @@ import { useSession } from '@/features/session/useSession';
 import { EMPTY_SETTINGS } from '@/features/settings/logic';
 import { useFacility } from '@/features/settings/useFacility';
 import { formatPhysicianDisplay } from '@/features/staff/logic';
-import { formatDate, formatTime } from '@/lib/dates';
 import { errorMessage } from '@/lib/errors';
 import { useQuery } from '@/lib/hooks';
 import { newId } from '@/lib/ids';
@@ -44,18 +38,13 @@ const withUnit = (value: string, unit: string) =>
 interface Chart {
   patient: Patient | null;
   consultations: Consultation[];
-  dischargeSummary: DischargeSummary | null;
   rooms: Room[];
 }
 
 async function loadChart(patientId: string): Promise<Chart> {
   const [patient, rooms] = await Promise.all([patientStore.get(patientId), roomStore.list()]);
-  if (!patient) return { patient, consultations: [], dischargeSummary: null, rooms };
-  const [consultations, dischargeSummary] = await Promise.all([
-    consultationStore(patient).list(),
-    dischargeSummaryStore(patient).get(),
-  ]);
-  return { patient, consultations, dischargeSummary, rooms };
+  if (!patient) return { patient, consultations: [], rooms };
+  return { patient, consultations: await consultationStore(patient.id).list(), rooms };
 }
 
 export default function PatientDetailPage() {
@@ -67,11 +56,12 @@ export default function PatientDetailPage() {
   const hospitalInfo = useFacility() ?? { ...EMPTY_SETTINGS, city: '' };
 
   const { data, loading, error, reload } = useQuery<Chart>(
-    session && `${session.hospitalId}/${patientId}`,
+    session && [session.hospitalId, 'chart', patientId],
     () => loadChart(patientId),
-    { patient: null, consultations: [], dischargeSummary: null, rooms: [] }
+    { patient: null, consultations: [], rooms: [] }
   );
-  const { patient, consultations, dischargeSummary, rooms: availableRooms } = data;
+  const { patient, consultations, rooms: availableRooms } = data;
+  const dischargedAt = patient?.dischargedAt;
 
   const [actionNotice, setNotice] = useState('');
   const notice = actionNotice || error;
@@ -134,10 +124,7 @@ export default function PatientDetailPage() {
       return;
     }
     try {
-      await consultationStore(patient).create({
-        id: newId('consult'),
-        date: formatDate(),
-        time: formatTime(),
+      await consultationStore(patient.id).create({
         bp: withUnit(rawBp, 'mmHg'),
         temperature: withUnit(rawTemp, '°F'),
         pulse: withUnit(rawPulse, 'bpm'),
@@ -166,7 +153,7 @@ export default function PatientDetailPage() {
 
   const handleConfirmIPDAdmission = async () => {
     try {
-      const { room } = await admitToRoom(patientId, selectedRoomId);
+      const { room } = await careStore.admit(patientId, selectedRoomId);
       setNotice(
         `Patient admitted to Room ${room.roomNumber} (${room.roomType}) and room master updated.`
       );
@@ -317,7 +304,7 @@ export default function PatientDetailPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            {(isPendingSettlement || dischargeSummary) && (
+            {(isPendingSettlement || dischargedAt) && (
               <button
                 type="button"
                 onClick={() => router.push('/billing')}
@@ -328,7 +315,7 @@ export default function PatientDetailPage() {
               </button>
             )}
 
-            {(isHospitalized || dischargeSummary) && (
+            {(isHospitalized || dischargedAt) && (
               <button
                 type="button"
                 onClick={() => router.push(`/ipd/${patient.id}`)}
@@ -366,36 +353,10 @@ export default function PatientDetailPage() {
       </div>
 
       {/* Discharge Summary Snapshot (if available) */}
-      {dischargeSummary && (
-        <div className="no-print bg-[#0b1120] border border-slate-800/80 rounded-xl p-5 shadow-lg space-y-2 text-xs">
-          <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
-            <h2 className="text-xs font-bold text-purple-300 uppercase tracking-wider">
-              📄 Discharge Summary Record
-            </h2>
-            {dischargeSummary.dischargedAt && (
-              <span className="font-mono text-slate-400 text-[11px]">
-                Discharged: {dischargeSummary.dischargedAt}
-              </span>
-            )}
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
-            {dischargeSummary.finalDiagnosis && (
-              <div>
-                <span className="text-[10px] font-bold uppercase text-slate-400 block">
-                  Final Diagnosis
-                </span>
-                <span className="text-white font-semibold">{dischargeSummary.finalDiagnosis}</span>
-              </div>
-            )}
-            {dischargeSummary.dischargeAdvice && (
-              <div className="md:col-span-2">
-                <span className="text-[10px] font-bold uppercase text-slate-400 block">
-                  Discharge &amp; Follow-Up Advice
-                </span>
-                <span className="text-slate-300">{dischargeSummary.dischargeAdvice}</span>
-              </div>
-            )}
-          </div>
+      {dischargedAt && (
+        <div className="no-print bg-[#0b1120] border border-slate-800/80 rounded-xl px-5 py-3 shadow-lg flex items-center justify-between text-xs">
+          <h2 className="font-bold text-purple-300 uppercase tracking-wider">📄 Last Inpatient Stay</h2>
+          <span className="font-mono text-slate-400 text-[11px]">Discharged: {dischargedAt}</span>
         </div>
       )}
 
@@ -630,7 +591,7 @@ export default function PatientDetailPage() {
                   Attending Physician Session:{' '}
                   {activeDoctor
                     ? formatPhysicianDisplay(
-                        activeDoctor.name || activeDoctor.staffName,
+                        activeDoctor.staffName,
                         activeDoctor.credentials || activeDoctor.roleType,
                         hospitalInfo.primaryPhysician
                       )

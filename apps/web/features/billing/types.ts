@@ -1,3 +1,5 @@
+import type { CareRecord } from '../ipd/types';
+
 export interface LineItem {
   description: string;
   amount: number;
@@ -25,9 +27,7 @@ export interface TherapyOption {
   meta?: string;
 }
 
-export interface PendingCharge {
-  id: string;
-  description: string;
-  qty: number;
-  unitPrice: number;
+export interface BillableCare {
+  care: CareRecord;
+  options: TherapyOption[];
 }

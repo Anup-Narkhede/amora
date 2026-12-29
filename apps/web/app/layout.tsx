@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import ChromeShell from '../components/ChromeShell';
+import QueryProvider from '../components/QueryProvider';
 
 export const metadata: Metadata = {
   title: 'Multi-Tenant HMS Portal',
-  description: 'Local-First Hospital & Clinical Management System',
+  description: 'Hospital & Clinical Management System',
 };
 
 export default function RootLayout({
@@ -15,7 +16,9 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body className="bg-[#070b14] text-slate-100 min-h-screen flex flex-col font-sans antialiased">
-        <ChromeShell>{children}</ChromeShell>
+        <QueryProvider>
+          <ChromeShell>{children}</ChromeShell>
+        </QueryProvider>
       </body>
     </html>
   );

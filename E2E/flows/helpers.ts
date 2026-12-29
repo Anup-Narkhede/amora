@@ -1,4 +1,23 @@
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, test as base, type Locator, type Page } from '@playwright/test';
+import { prisma } from '@/lib/server/db';
+import { createDemoHospital } from '@/lib/server/seed';
+
+/** Gives every test its own hospital with demo data, so tests can run side by side. */
+export const test = base.extend<{ hospitalId: string }>({
+  hospitalId: [
+    async ({ page }, use, info) => {
+      const id = `test-${info.testId}-${Date.now()}`;
+      await createDemoHospital(prisma, id);
+      await page.addInitScript((hospitalId) => {
+        if (!localStorage.getItem('hms_last_hospital')) localStorage.setItem('hms_last_hospital', hospitalId);
+      }, id);
+      await use(id);
+      await prisma.hospital.delete({ where: { id } });
+    },
+    { auto: true },
+  ],
+});
+export { expect };
 
 export const DEMO_PIN = '1234';
 
@@ -11,9 +30,12 @@ export function row(page: Page, text: string | RegExp): Locator {
   return page.locator('tbody tr', { hasText: text });
 }
 
-export async function signIn(page: Page, pin = DEMO_PIN) {
+export async function signIn(page: Page, pin = DEMO_PIN, staffName = 'Vivek Tyagi') {
   await page.goto('/login');
-  await expect(field(page, 'Select Doctor / Staff Profile')).toContainText('Vivek Tyagi');
+  const staff = field(page, 'Select Doctor / Staff Profile');
+  const option = staff.locator('option', { hasText: staffName });
+  await expect(option).toBeAttached();
+  await staff.selectOption((await option.getAttribute('value'))!);
   await field(page, 'Security PIN').fill(pin);
   await page.getByRole('button', { name: /Authenticate & Open Portal/ }).click();
 }

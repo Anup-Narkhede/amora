@@ -176,9 +176,7 @@ export default function StaffAccessConsolePage() {
                         {s.roleType}
                       </span>
                     </div>
-                    <p className="text-xs text-slate-400 mt-1 font-mono">
-                      Login PIN: <span className="text-amber-300 font-bold">{s.pin || '1234'}</span>
-                    </p>
+                    <p className="text-xs text-slate-400 mt-1">{s.department}</p>
                   </div>
                 );
               })}

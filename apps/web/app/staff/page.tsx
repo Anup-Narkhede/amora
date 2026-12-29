@@ -3,7 +3,6 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSession } from '@/features/session/useSession';
-import { createStaff } from '@/features/staff/logic';
 import { staffStore } from '@/features/staff/store';
 import { errorMessage } from '@/lib/errors';
 import { useCollection } from '@/lib/hooks';
@@ -30,9 +29,7 @@ export default function StaffMasterPage() {
   const handleAddStaff = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const staff = await staffStore.create(
-        createStaff({ staffName, roleType, credentials, department, phone })
-      );
+      const staff = await staffStore.create({ staffName, roleType, credentials, department, phone });
       await reload();
       setStaffName('');
       setCredentials('');

@@ -5,8 +5,7 @@ import type { Patient } from '../patients/types';
 export interface PanchakarmaSession {
   id: string;
   patientId: string;
-  patientName?: string;
-  patient?: { name: string };
+  patientName: string;
   therapyName: string;
   stage: string;
   therapistName: string;
@@ -14,7 +13,7 @@ export interface PanchakarmaSession {
   totalDays: number;
   completedDays: number;
   status: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED';
-  notes?: string;
+  notes: string;
 }
 
 export interface ProtocolInput {
@@ -32,7 +31,6 @@ export function createProtocol(input: ProtocolInput, patient: Patient | undefine
     id: newId('pk'),
     patientId: patient.id,
     patientName: patient.fullName,
-    patient: { name: patient.fullName },
     therapyName: input.therapyName,
     stage: input.stage,
     therapistName: input.therapistName.trim() || 'Unassigned',

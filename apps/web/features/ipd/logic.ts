@@ -6,27 +6,6 @@ import type { Diet, SoapNote, Therapy, Vitals } from './types';
 
 export const DIET_STATUSES = ['Ordered for Kitchen', 'In Preparation', 'Delivered'] as const;
 
-/** Records saved before entries had IDs get one from their age: new entries go first, so it stays the same. */
-const ageId = (prefix: string, index: number, total: number) => `${prefix}-old-${total - index}`;
-
-export const normalizeEntry =
-  (prefix: string) =>
-  <T extends { id: string }>(raw: any, index: number, total: number): T => ({
-    ...raw,
-    id: raw?.id || ageId(prefix, index, total),
-  });
-
-export function normalizeDiet(raw: any, index = 0, total = 1): Diet {
-  return {
-    ...raw,
-    id: raw?.id || ageId('diet', index, total),
-    date: raw?.date ?? '',
-    meal: raw?.meal ?? raw?.mealType ?? '',
-    directives: raw?.directives ?? raw?.dietInstruction ?? '',
-    status: DIET_STATUSES.includes(raw?.status) ? raw.status : DIET_STATUSES[0],
-  };
-}
-
 export function createVitals(
   input: Pick<Vitals, 'bp' | 'temp' | 'pulse' | 'spo2' | 'nurse'>,
   now: Date = new Date()
@@ -63,6 +42,7 @@ export function createTherapy(procedureLabel: string, therapist: string, now: Da
     therapist,
     price: String(price),
     status: 'Completed / Rendered',
+    isBilled: false,
   };
 }
 

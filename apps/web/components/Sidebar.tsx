@@ -2,10 +2,9 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { can, displayName } from '@/features/session/logic';
-import { sessionStore } from '@/features/session/store';
-import { useSession } from '@/features/session/useSession';
+import { useSession, useSignOut } from '@/features/session/useSession';
 import type { Area } from '@/features/session/types';
 import { useFacility } from '@/features/settings/useFacility';
 
@@ -29,19 +28,14 @@ const navItems: NavItem[] = [
 
 export default function Sidebar() {
   const pathname = usePathname();
-  const router = useRouter();
+  const handleLogout = useSignOut();
   const session = useSession();
   const facilityTitle = useFacility()?.hospitalName ?? '';
   const activeHospitalId = session?.hospitalId ?? '';
   const user = session?.user ?? null;
   const userName = displayName(user, '');
-  const userRole = user?.role || user?.roleType || 'Staff';
+  const userRole = user?.roleType || 'Staff';
   const visibleNavItems = navItems.filter((item) => !item.area || can(user, item.area, 'view'));
-
-  const handleLogout = async () => {
-    await sessionStore.signOut();
-    router.push('/login');
-  };
 
   return (
     <aside className="w-64 bg-slate-900 border-r border-slate-800 flex flex-col justify-between min-h-screen text-slate-100 p-4 shrink-0">

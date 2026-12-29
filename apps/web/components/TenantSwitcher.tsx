@@ -1,21 +1,18 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { useActiveHospitalId } from '@/lib/hooks';
-import {
-  setActiveHospitalId,
-  getHospitalDirectory,
-  registerNewHospital,
-  verifyCurrentTenantLicense,
-  type HospitalProfile,
-  type LicenseMetadata,
-} from '@/services/tenantStorage';
+import React, { useState } from 'react';
+import { hospitalStore, lastHospital } from '@/features/hospitals/store';
+import { useSession, useSignOut } from '@/features/session/useSession';
+import { errorMessage } from '@/lib/errors';
+import { useQuery } from '@/lib/hooks';
 
 export default function TenantSwitcher() {
-  const activeId = useActiveHospitalId() ?? '';
-  const [hospitals, setHospitals] = useState<HospitalProfile[]>([]);
+  const session = useSession();
+  const signOut = useSignOut();
+  const activeId = session?.hospitalId ?? '';
+  const licenseStatus = session?.license;
+  const { data: hospitals } = useQuery(session && ['hospitals'], hospitalStore.list, []);
   const [showModal, setShowModal] = useState(false);
-  const [licenseStatus, setLicenseStatus] = useState<LicenseMetadata | null>(null);
   const [switcherError, setSwitcherError] = useState('');
 
   // New Hospital Form States
@@ -24,44 +21,24 @@ export default function TenantSwitcher() {
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
 
-  useEffect(() => {
-    setHospitals(getHospitalDirectory());
-    setLicenseStatus(verifyCurrentTenantLicense());
-    setSwitcherError('');
-  }, [activeId]);
-
-  // Each hospital has its own session, so switching asks for a sign-in unless one is already open.
-  const handleSelectChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    if (e.target.value && e.target.value !== activeId) setActiveHospitalId(e.target.value);
+  /** Each hospital has its own staff, so switching asks for a new sign-in. */
+  const switchTo = async (hospitalId: string) => {
+    lastHospital.set(hospitalId);
+    await signOut();
   };
 
-  const handleCreateTenant = (e: React.FormEvent) => {
+  const handleSelectChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    if (e.target.value && e.target.value !== activeId) void switchTo(e.target.value);
+  };
+
+  const handleCreateTenant = async (e: React.FormEvent) => {
     e.preventDefault();
     setSwitcherError('');
-
-    const trimmedName = name.trim();
-    if (!trimmedName) {
-      setSwitcherError('Hospital / Clinic Name is required.');
-      return;
-    }
-
     try {
-      const newId = registerNewHospital({
-        name: trimmedName,
-        city: city.trim() || 'Pune',
-        phone: phone.trim(),
-        address: address.trim(),
-      });
-
-      setActiveHospitalId(newId);
-      setShowModal(false);
-      setName('');
-      setCity('');
-      setPhone('');
-      setAddress('');
-    } catch (err: any) {
-      console.error('Failed to register new hospital:', err);
-      setSwitcherError(err?.message || 'Unable to register new hospital tenant.');
+      const { id } = await hospitalStore.create({ name, city, phone, address });
+      await switchTo(id);
+    } catch (err) {
+      setSwitcherError(errorMessage(err));
     }
   };
 

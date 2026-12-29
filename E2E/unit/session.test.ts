@@ -1,15 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { can, formatSessionLabel, isPhysicianOrAdmin, resolveSession, withStaffPermissions } from '@/features/session/logic';
-import { staff, user } from '../fixtures/records';
-
-describe('resolveSession', () => {
-  it('returns the session for this hospital', () => {
-    const match = user({ hospitalId: 'b' });
-    expect(resolveSession('b', null, user({ hospitalId: 'a' }), match)).toBe(match);
-  });
-  it('returns null when every session is for another hospital', () =>
-    expect(resolveSession('c', user(), undefined)).toBeNull());
-});
+import { can, formatSessionLabel, isPhysicianOrAdmin } from '@/features/session/logic';
+import { user } from '../fixtures/records';
 
 describe('isPhysicianOrAdmin', () => {
   it.each([
@@ -36,17 +27,6 @@ describe('can', () => {
     expect(can(nurse, 'ipd', 'edit', { requireGrant: true })).toBe(false);
   });
   it('denies when signed out', () => expect(can(null, 'rooms', 'view')).toBe(false));
-});
-
-describe('withStaffPermissions', () => {
-  it('uses the current staff permissions, not the sign-in copy', () => {
-    const permissions = { rooms: { view: false } };
-    expect(withStaffPermissions(user({ permissions: {} }), [staff({ permissions })]).permissions).toBe(permissions);
-  });
-  it('keeps the session when there is no match', () => {
-    const session = user();
-    expect(withStaffPermissions(session, [])).toBe(session);
-  });
 });
 
 it('formatSessionLabel shows name and role', () => {

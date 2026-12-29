@@ -1,48 +1,44 @@
 'use client';
 
+import { useQueryClient } from '@tanstack/react-query';
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { hospitalStore, lastHospital } from '@/features/hospitals/store';
 import { sessionStore } from '@/features/session/store';
-import { bootstrapAdmin, formatStaffLabel, isValidPinFormat, pinMatches } from '@/features/staff/logic';
-import { staffStore } from '@/features/staff/store';
-import type { Staff } from '@/features/staff/types';
+import { isValidPinFormat } from '@/features/staff/logic';
 import { errorMessage } from '@/lib/errors';
-import { useActiveHospitalId, useQuery } from '@/lib/hooks';
-import {
-  getHospitalDirectory,
-  setActiveHospitalId,
-  type HospitalProfile,
-} from '@/services/tenantStorage';
-
-async function loadPortal(hospitalId: string): Promise<{ hospitals: HospitalProfile[]; staff: Staff[] }> {
-  const hospitals = getHospitalDirectory();
-  const staff = await staffStore.list();
-  const facility = hospitals.find((hospital) => hospital.id === hospitalId)?.name ?? hospitalId;
-  return { hospitals, staff: staff.length > 0 ? staff : [bootstrapAdmin(facility)] };
-}
+import { useQuery } from '@/lib/hooks';
 
 export default function LoginPage() {
   const router = useRouter();
-  const activeHospitalId = useActiveHospitalId();
-  const hospitalId = activeHospitalId ?? '';
-  const {
-    data: { hospitals, staff: staffList },
-    error: loadError,
-  } = useQuery(activeHospitalId, () => loadPortal(hospitalId), { hospitals: [], staff: [] });
+  const client = useQueryClient();
+  const [chosenHospitalId, setChosenHospitalId] = useState<string | null>(null);
+  const { data: hospitals, error: hospitalsError } = useQuery(['hospitals'], hospitalStore.list, []);
+  const activeHospital = hospitals.find((hospital) => hospital.id === chosenHospitalId) ?? hospitals[0];
+  const hospitalId = activeHospital?.id ?? '';
+  const { data: staffList, error: staffError } = useQuery(
+    hospitalId ? [hospitalId, 'logins'] : null,
+    () => hospitalStore.listLogins(hospitalId),
+    []
+  );
 
   const [chosenStaffId, setSelectedStaffId] = useState('');
   const [pin, setPin] = useState('');
   const [formError, setError] = useState('');
-  const error = formError || loadError;
+  const error = formError || hospitalsError || staffError;
 
   const selectedStaff = staffList.find((staff) => staff.id === chosenStaffId) ?? staffList[0];
   const selectedStaffId = selectedStaff?.id ?? '';
-  const isUsingBootstrapAdmin = Boolean(selectedStaff?.isBootstrapAdmin);
+  const isUsingBootstrapAdmin = staffList.length === 1 && staffList[0].isSetupAdmin;
 
-  useEffect(() => {
+  useEffect(() => setChosenHospitalId(lastHospital.get()), []);
+
+  const chooseHospital = (id: string) => {
+    setChosenHospitalId(id);
+    lastHospital.set(id);
     setError('');
     setPin('');
-  }, [activeHospitalId]);
+  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -51,23 +47,15 @@ export default function LoginPage() {
       setError('PIN must be 4 to 6 digits.');
       return;
     }
-    if (!selectedStaff) {
-      setError('Please select a valid staff member for this hospital.');
-      return;
-    }
-    if (!pinMatches(selectedStaff, pin)) {
-      setError('Invalid security PIN for the selected staff member.');
-      return;
-    }
     try {
-      await sessionStore.signIn(selectedStaff);
+      await sessionStore.signIn({ hospitalId, staffId: selectedStaffId, pin });
+      lastHospital.set(hospitalId);
+      client.clear();
       router.push('/');
     } catch (err) {
-      setError(errorMessage(err, 'Unable to save active session.'));
+      setError(errorMessage(err));
     }
   };
-
-  const activeHospital = hospitals.find((hospital) => hospital.id === hospitalId);
 
   return (
     <div className="min-h-screen bg-[#070b14] text-slate-100 flex items-center justify-center p-6">
@@ -95,7 +83,7 @@ export default function LoginPage() {
             <label className="block text-slate-300 font-bold mb-1.5">1. Hospital / Clinic Portal *</label>
             <select
               value={hospitalId}
-              onChange={(e) => setActiveHospitalId(e.target.value)}
+              onChange={(e) => chooseHospital(e.target.value)}
               className="w-full p-3 bg-[#070b14] border border-emerald-800/70 rounded-xl text-emerald-300 font-bold"
             >
               {hospitals.length === 0 ? (
@@ -123,7 +111,7 @@ export default function LoginPage() {
               ) : (
                 staffList.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {formatStaffLabel(s)}
+                    {s.label}
                   </option>
                 ))
               )}

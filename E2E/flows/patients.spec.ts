@@ -1,5 +1,4 @@
-import { expect, test } from '@playwright/test';
-import { registerPatient, row, signInToDashboard } from './helpers';
+import { expect, test, registerPatient, row, signInToDashboard } from './helpers';
 
 test('a registered patient is still there after a reload', async ({ page }) => {
   await signInToDashboard(page);

@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { createProtocol, logDayCompleted, type PanchakarmaSession } from '@/features/panchakarma/logic';
+import type { PanchakarmaSession } from '@/features/panchakarma/logic';
 import { panchakarmaStore } from '@/features/panchakarma/store';
 import { patientStore } from '@/features/patients/store';
 import { useSession } from '@/features/session/useSession';
@@ -17,7 +17,7 @@ export default function PanchakarmaPage() {
   const hospitalId = session?.hospitalId ?? null;
   const activeHospitalId = hospitalId ?? '';
   const facilitySubtitle = `${useFacility()?.hospitalName ?? ''} • Active Therapy & Session Progress`;
-  const { data: patients } = useCollection(hospitalId, patientStore);
+  const { data: patients, loading: patientsLoading } = useCollection(hospitalId, patientStore);
   const { data: sessions, loading, error: loadError, reload } = useCollection(hospitalId, panchakarmaStore);
 
   const [showModal, setShowModal] = useState(false);
@@ -43,9 +43,15 @@ export default function PanchakarmaPage() {
     setError('');
     setStatusNotice('');
     try {
-      const protocol = await panchakarmaStore.create(
-        createProtocol({ therapyName, stage, therapistName, startDate, totalDays, notes }, selectedPatient)
-      );
+      const protocol = await panchakarmaStore.create({
+        patientId,
+        therapyName,
+        stage,
+        therapistName,
+        startDate,
+        totalDays,
+        notes,
+      });
       await reload();
       setShowModal(false);
       setNotes('');
@@ -62,7 +68,7 @@ export default function PanchakarmaPage() {
   const handleIncrementDay = async (protocol: PanchakarmaSession) => {
     setStatusNotice('');
     try {
-      await panchakarmaStore.update(protocol.id, logDayCompleted);
+      await panchakarmaStore.update(protocol.id, { dayCompleted: true });
       await reload();
     } catch (err) {
       setStatusNotice(errorMessage(err));
@@ -97,6 +103,7 @@ export default function PanchakarmaPage() {
         </div>
         <button
           type="button"
+          disabled={patientsLoading}
           onClick={() => {
             setError('');
             setShowModal(true);
@@ -147,7 +154,7 @@ export default function PanchakarmaPage() {
                   return (
                     <tr key={s.id} className="hover:bg-slate-800/40 transition-colors">
                       <td className="p-4 font-semibold text-slate-200">
-                        {s.patient?.name || s.patientName || 'Assigned Patient'}
+                        {s.patientName}
                       </td>
                       <td className="p-4">
                         <div className="font-medium text-emerald-400">{s.therapyName}</div>

@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { buildInvoice, invoiceTotal, normalizeInvoice, therapyOptions, totalRevenue } from '@/features/billing/logic';
+import { buildInvoice, invoiceTotal, therapyOptions, totalRevenue } from '@/features/billing/logic';
 import type { Therapy } from '@/features/ipd/types';
 import { patient } from '../fixtures/records';
 
 const NOW = new Date('2026-12-28T20:30:00Z'); // 29 Dec, 2 am in India
 const therapy = (overrides: Partial<Therapy> = {}): Therapy => ({
-  id: 't1', date: 'Dec 29, 2026', procedure: 'Shirodhara', therapist: 'Anand', price: 'Rs. 1,500', status: 'Done', ...overrides,
+  id: 't1', date: 'Dec 29, 2026', procedure: 'Shirodhara', therapist: 'Anand', price: 'Rs. 1,500', status: 'Done', isBilled: false, ...overrides,
 });
-const care = (therapies: Therapy[] = []) => ({ vitals: [], diets: [], therapies });
+const care = (therapies: Therapy[] = []) => ({ vitals: [], diets: [], soapNotes: [], therapies });
 
 describe('invoiceTotal', () => {
   it('adds the amounts', () => expect(invoiceTotal([{ description: 'a', amount: 300 }, { description: 'b', amount: 1200.5 }])).toBe(1500.5));
@@ -35,17 +35,12 @@ describe('therapyOptions', () => {
   it('offers therapies with a readable price', () =>
     expect(therapyOptions(patient(), care([therapy()]))).toMatchObject([{ name: 'Shirodhara', rate: 1500, source: 'SCHEDULED_IPD' }]));
   it('B11: skips therapies that are already on an invoice', () =>
-    expect(therapyOptions(patient(), care([therapy({ invoiceNo: 'INV-2026-001' })]), [
-      { id: 'c', description: 'Panchakarma Procedure: Shirodhara', qty: 1, unitPrice: 1500 },
-    ])).toEqual([]));
-  it('uses pending charges when no therapy was recorded', () =>
-    expect(therapyOptions(patient(), care(), [
-      { id: 'c', description: 'Panchakarma Procedure: Nasya (Therapist: Anand)', qty: 2, unitPrice: 700 },
-    ])).toMatchObject([{ name: 'Nasya', rate: 1400 }]));
+    expect(therapyOptions(patient(), care([therapy({ isBilled: true })]))).toEqual([]));
   it('returns nothing for a patient without care', () => expect(therapyOptions(patient(), care())).toEqual([]));
 });
 
-it('reads older invoice amounts', () => {
-  const invoices = [{ grandTotal: 100 }, { total: '50' }, { amount: 25 }, {}].map(normalizeInvoice);
-  expect(totalRevenue(invoices)).toBe(175);
+it('totalRevenue adds every invoice', () => {
+  const invoice = buildInvoice({ patientName: 'A', items: [], amount: 0.1, paymentMode: 'Cash' }, [], NOW);
+  expect(totalRevenue([invoice, { ...invoice, amount: 0.2 }])).toBeCloseTo(0.3);
+  expect(totalRevenue([])).toBe(0);
 });

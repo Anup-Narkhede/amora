@@ -1,4 +1,3 @@
-import type { HospitalProfile } from '@/services/tenantStorage';
 import { AppError } from '@/lib/errors';
 
 export interface HospitalSettings {
@@ -36,21 +35,4 @@ export function cleanSettings(input: HospitalSettings): HospitalSettings {
 
 export interface Facility extends HospitalSettings {
   city: string;
-}
-
-/** Display details for a hospital: its settings, then its directory entry, then its ID. */
-export function resolveFacility(
-  hospitalId: string,
-  settings: Partial<HospitalSettings> | null,
-  profile?: HospitalProfile
-): Facility {
-  return {
-    ...EMPTY_SETTINGS,
-    ...settings,
-    hospitalName: settings?.hospitalName || profile?.name || `Hospital Facility (${hospitalId})`,
-    tagline: settings?.tagline || 'Clinical Outpatient & Inpatient Care',
-    address: settings?.address || profile?.address || '',
-    phone: settings?.phone || profile?.phone || '',
-    city: profile?.city ?? '',
-  };
 }

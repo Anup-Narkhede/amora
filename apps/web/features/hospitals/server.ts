@@ -1,0 +1,66 @@
+import type { Hospital } from '@prisma/client';
+import { z } from 'zod';
+import { AppError } from '@/lib/errors';
+import { newId } from '@/lib/ids';
+import type { Db } from '@/lib/server/db';
+import { text } from '@/lib/server/fields';
+import { cleanSettings, type Facility, type HospitalSettings } from '../settings/logic';
+import { setupAdmin } from '../staff/logic';
+import { insertStaff } from '../staff/server';
+import type { HospitalProfile } from './types';
+
+export async function listHospitals(db: Db): Promise<HospitalProfile[]> {
+  return db.hospital.findMany({ select: { id: true, name: true, city: true }, orderBy: { createdAt: 'asc' } });
+}
+
+export const hospitalInput = z.object({ name: text, city: text, phone: text, address: text });
+
+/** A new hospital starts empty, with one administrator who can add the rest. */
+export async function addHospital(db: Db, input: z.infer<typeof hospitalInput>): Promise<HospitalProfile> {
+  const name = input.name.trim();
+  if (!name) throw new AppError('Hospital / Clinic Name is required.');
+  const { id, city } = await db.hospital.create({
+    data: {
+      id: newId('hosp'),
+      name,
+      city: input.city.trim() || 'Pune',
+      phone: input.phone.trim(),
+      address: input.address.trim(),
+    },
+  });
+  await insertStaff(db, id, setupAdmin(name));
+  return { id, name, city };
+}
+
+const toFacility = (row: Hospital): Facility => ({
+  hospitalName: row.name,
+  city: row.city,
+  tagline: row.tagline,
+  address: row.address,
+  phone: row.phone,
+  email: row.email,
+  registrationNo: row.registrationNo,
+  gstin: row.gstin,
+  primaryPhysician: row.primaryPhysician,
+  logoBase64: row.logoBase64 ?? undefined,
+});
+
+export async function getFacility(db: Db, hospitalId: string): Promise<Facility> {
+  return toFacility(await db.hospital.findUniqueOrThrow({ where: { id: hospitalId } }));
+}
+
+export const settingsInput = z.object({
+  hospitalName: text,
+  tagline: text,
+  address: text,
+  phone: text,
+  email: text,
+  registrationNo: text,
+  gstin: text,
+  primaryPhysician: text,
+});
+
+export async function saveSettings(db: Db, hospitalId: string, input: HospitalSettings): Promise<Facility> {
+  const { hospitalName, ...settings } = cleanSettings(input);
+  return toFacility(await db.hospital.update({ where: { id: hospitalId }, data: { name: hospitalName, ...settings } }));
+}

@@ -1,5 +1,4 @@
-import { expect, test } from '@playwright/test';
-import { signIn, signInToDashboard } from './helpers';
+import { expect, test, signIn, signInToDashboard } from './helpers';
 
 test('signs in with the correct PIN', async ({ page }) => {
   await signInToDashboard(page);

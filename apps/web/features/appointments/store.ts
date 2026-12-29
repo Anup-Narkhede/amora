@@ -1,5 +1,8 @@
-import { KEYS } from '@/lib/storageKeys';
-import { createCollection } from '@/lib/store';
-import type { Appointment } from './logic';
+import { apiCollection } from '@/lib/collection';
+import type { Appointment, AppointmentInput } from './logic';
 
-export const appointmentStore = createCollection<Appointment>(KEYS.appointments);
+export const appointmentStore = apiCollection<
+  Appointment,
+  AppointmentInput & { patientId: string },
+  Pick<Appointment, 'status'>
+>('appointments');

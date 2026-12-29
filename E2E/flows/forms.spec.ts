@@ -1,5 +1,4 @@
-import { expect, test } from '@playwright/test';
-import { field, openChart, openIpd, admit, row, signInToDashboard } from './helpers';
+import { expect, test, field, openChart, openIpd, admit, row, signIn, signInToDashboard } from './helpers';
 
 test('books and completes an appointment', async ({ page }) => {
   await signInToDashboard(page);
@@ -96,17 +95,8 @@ test('a new staff member signs in with a changed PIN and only sees what they may
   await page.getByPlaceholder('Enter 4-6 digit PIN...').fill('4321');
   await page.getByRole('button', { name: 'Update PIN' }).click();
   await expect(page.getByText('Login PIN updated for Sunita Rao')).toBeVisible();
-  // New staff start without access to Reports; saving stores that.
-  await page.getByRole('button', { name: /Implement Changes for Sunita Rao/ }).click();
-  await expect(page.getByText('Security matrix saved for Sunita Rao')).toBeVisible();
 
-  await page.goto('/login');
-  const staff = field(page, 'Select Doctor / Staff Profile');
-  await expect(staff).toContainText('Sunita Rao');
-  const value = await staff.locator('option', { hasText: 'Sunita Rao' }).getAttribute('value');
-  await staff.selectOption(value!);
-  await field(page, 'Security PIN').fill('4321');
-  await page.getByRole('button', { name: /Authenticate/ }).click();
+  await signIn(page, '4321', 'Sunita Rao');
   await expect(page.getByText('Sunita Rao (Therapist)')).toBeVisible();
   await page.goto('/reports');
   await expect(page.getByRole('heading', { name: 'Clinical Operations Command Center' })).toBeVisible();

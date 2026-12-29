@@ -1,13 +1,18 @@
-import { DEMO_INVOICES } from '@/lib/demoData';
-import { KEYS, LEGACY_KEYS } from '@/lib/storageKeys';
-import { createCollection } from '@/lib/store';
-import { normalizeInvoice } from './logic';
-import type { Invoice } from './types';
+import { request } from '@/lib/apiClient';
+import type { BillableCare, Invoice, LineItem } from './types';
 
-export const invoiceStore = createCollection<Invoice>(KEYS.invoices, {
-  seed: DEMO_INVOICES,
-  otherKeys: [KEYS.invoicesOld],
-  legacyKeys: [LEGACY_KEYS.invoices],
-  mergeOlder: true,
-  normalize: normalizeInvoice,
-});
+export interface NewInvoice {
+  patientId?: string;
+  patientName: string;
+  items: LineItem[];
+  amount: number;
+  paymentMode: string;
+}
+
+export const invoiceStore = {
+  path: 'invoices',
+  list: () => request<Invoice[]>('GET', 'invoices'),
+  create: (input: NewInvoice) => request<{ invoice: Invoice; settled: boolean }>('POST', 'invoices', input),
+  getBillable: (patientId: string) =>
+    request<BillableCare>('GET', `patients/${encodeURIComponent(patientId)}/billable`),
+};

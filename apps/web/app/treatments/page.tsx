@@ -4,7 +4,6 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { can } from '@/features/session/logic';
 import { useSession } from '@/features/session/useSession';
-import { createTreatment } from '@/features/treatments/logic';
 import { treatmentStore } from '@/features/treatments/store';
 import { errorMessage } from '@/lib/errors';
 import { useCollection } from '@/lib/hooks';
@@ -40,9 +39,7 @@ export default function TreatmentMasterPage() {
       return;
     }
     try {
-      const treatment = await treatmentStore.create(
-        createTreatment({ treatmentName, category, price, duration, description })
-      );
+      const treatment = await treatmentStore.create({ treatmentName, category, price, duration, description });
       await reload();
       setTreatmentName('');
       setPrice('');

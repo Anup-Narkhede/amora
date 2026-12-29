@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { calculateAge, createPatient } from '@/features/patients/logic';
+import { calculateAge } from '@/features/patients/logic';
 import { patientStore } from '@/features/patients/store';
 import { useSession } from '@/features/session/useSession';
 import { errorMessage } from '@/lib/errors';
@@ -31,9 +31,7 @@ export default function PatientDirectoryPage() {
     setNotice('');
     try {
       const { firstName, lastName, ...rest } = formData;
-      const patient = await patientStore.create((existing) =>
-        createPatient({ ...rest, fullName: `${firstName} ${lastName}` }, existing)
-      );
+      const patient = await patientStore.create({ ...rest, fullName: `${firstName} ${lastName}` });
       await reload();
       setIsModalOpen(false);
       setFormData(BLANK_FORM);

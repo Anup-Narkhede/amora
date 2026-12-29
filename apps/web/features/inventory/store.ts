@@ -1,6 +1,4 @@
-import { DEMO_INVENTORY } from '@/lib/demoData';
-import { KEYS } from '@/lib/storageKeys';
-import { createCollection } from '@/lib/store';
-import type { InventoryItem } from './logic';
+import { apiCollection } from '@/lib/collection';
+import type { InventoryInput, InventoryItem } from './logic';
 
-export const inventoryStore = createCollection<InventoryItem>(KEYS.inventory, { seed: DEMO_INVENTORY });
+export const inventoryStore = apiCollection<InventoryItem, InventoryInput, { delta: number }>('inventory');

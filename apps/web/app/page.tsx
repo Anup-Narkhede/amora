@@ -3,13 +3,12 @@
 import React, { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import TenantSwitcher from '@/components/TenantSwitcher';
-import { createPatient, isHospitalized, searchPatients } from '@/features/patients/logic';
+import { isHospitalized, searchPatients } from '@/features/patients/logic';
 import { patientStore } from '@/features/patients/store';
 import { countOccupiedBeds } from '@/features/rooms/logic';
 import { roomStore } from '@/features/rooms/store';
 import { can, formatSessionLabel } from '@/features/session/logic';
-import { sessionStore } from '@/features/session/store';
-import { useSession } from '@/features/session/useSession';
+import { useSession, useSignOut } from '@/features/session/useSession';
 import { errorMessage } from '@/lib/errors';
 import { useCollection } from '@/lib/hooks';
 
@@ -27,6 +26,7 @@ function Dashboard() {
   const router = useRouter();
   const search = useSearchParams().get('search') ?? '';
   const session = useSession();
+  const handleLogout = useSignOut();
   const hospitalId = session?.hospitalId ?? null;
   const { data: patients, loading, error, reload } = useCollection(hospitalId, patientStore);
   const { data: rooms } = useCollection(hospitalId, roomStore);
@@ -54,11 +54,6 @@ function Dashboard() {
   const canViewBilling = can(currentUser, 'billing', 'view');
   const canViewSecurityConsole = can(currentUser, 'staff', 'edit', { requireGrant: true });
 
-  const handleLogout = async () => {
-    await sessionStore.signOut();
-    router.replace('/login');
-  };
-
   const openRegisterModal = () => {
     setActionError('');
     setShowRegisterModal(true);
@@ -73,7 +68,7 @@ function Dashboard() {
     e.preventDefault();
     setActionError('');
     try {
-      await patientStore.create((existing) => createPatient(form, existing));
+      await patientStore.create(form);
       await reload();
       closeRegisterModal();
     } catch (err) {
@@ -113,7 +108,7 @@ function Dashboard() {
                 Authenticated Session:
               </span>
               <span className="text-emerald-300 font-black">
-                {currentUser?.name || currentUser?.staffName || 'User'}
+                {currentUser.staffName}
               </span>
             </div>
             <button

@@ -1,5 +1,8 @@
-import { KEYS } from '@/lib/storageKeys';
-import { createCollection } from '@/lib/store';
-import type { PanchakarmaSession } from './logic';
+import { apiCollection } from '@/lib/collection';
+import type { PanchakarmaSession, ProtocolInput } from './logic';
 
-export const panchakarmaStore = createCollection<PanchakarmaSession>(KEYS.panchakarma);
+export const panchakarmaStore = apiCollection<
+  PanchakarmaSession,
+  ProtocolInput & { patientId: string },
+  { dayCompleted: true }
+>('panchakarma');

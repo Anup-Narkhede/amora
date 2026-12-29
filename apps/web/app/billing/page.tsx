@@ -3,7 +3,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { invoiceTotal, totalRevenue as sumRevenue } from '@/features/billing/logic';
-import { createInvoice, loadBillableCare } from '@/features/billing/service';
 import { invoiceStore } from '@/features/billing/store';
 import type { Invoice, LineItem, TherapyOption } from '@/features/billing/types';
 import type { CareRecord } from '@/features/ipd/types';
@@ -23,7 +22,7 @@ const SERVICE_CATALOG: TherapyOption[] = [
   { name: 'Abhyangam & Swedanam', rate: 1500 },
 ].map((service) => ({ ...service, id: `cat-${service.name}`, source: 'CATALOG' }));
 
-const NO_CARE: CareRecord = { vitals: [], therapies: [], diets: [] };
+const NO_CARE: CareRecord = { vitals: [], therapies: [], diets: [], soapNotes: [] };
 
 interface PreBill {
   patientName: string;
@@ -39,8 +38,8 @@ export default function BillingPage() {
   const session = useSession('billing');
   const hospitalId = session?.hospitalId ?? null;
   const activeHospitalId = hospitalId ?? '';
-  const { data: invoices, error: loadError, reload: reloadInvoices } = useCollection(hospitalId, invoiceStore);
-  const { data: patients, reload: reloadPatients } = useCollection(hospitalId, patientStore);
+  const { data: invoices, error: loadError, reload } = useCollection(hospitalId, invoiceStore);
+  const { data: patients, loading: patientsLoading } = useCollection(hospitalId, patientStore);
 
   const [showInvoiceModal, setShowInvoiceModal] = useState(false);
   const [printInvoice, setPrintInvoice] = useState<Invoice | null>(null);
@@ -104,7 +103,7 @@ export default function BillingPage() {
     setSelectedServices([DEFAULT_SERVICE]);
     if (!patient) return;
     try {
-      const { care, options } = await loadBillableCare(patient);
+      const { care, options } = await invoiceStore.getBillable(patient.id);
       if (selection !== latestSelection.current) return;
       setCareSnapshot(care);
       setScheduledTherapies(options);
@@ -160,14 +159,14 @@ export default function BillingPage() {
     setErrorMsg('');
     setNoticeMsg('');
     try {
-      const { invoice, settled } = await createInvoice({
+      const { invoice, settled } = await invoiceStore.create({
         patientName,
-        patient: matchedPatient,
+        patientId: matchedPatient?.id,
         items: computedItems,
         amount: Number(amount),
         paymentMode,
       });
-      await Promise.all([reloadInvoices(), reloadPatients()]);
+      await reload();
       setShowInvoiceModal(false);
       if (shouldPrint) {
         handlePrintExistingInvoice(invoice);
@@ -380,6 +379,7 @@ export default function BillingPage() {
           </button>
           <button
             type="button"
+            disabled={patientsLoading}
             onClick={openInvoiceModalWithDefaults}
             className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-5 py-2.5 rounded-xl text-xs uppercase tracking-wider shadow-lg transition-colors"
           >

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  admittedStatus, calculateAge, createPatient, isHospitalized, isPendingSettlement, searchPatients,
+  admittedStatus, calculateAge, careStatusText, createPatient, isHospitalized, isPendingSettlement, searchPatients,
 } from '@/features/patients/logic';
 import { patient } from '../fixtures/records';
 
@@ -56,4 +56,11 @@ describe('searchPatients (B6)', () => {
     ['  ', 2],
     ['nobody', 0],
   ])('%j finds %d', (query, count) => expect(searchPatients(list, query)).toHaveLength(count));
+});
+
+it('careStatusText names the room, and settled stays settled', () => {
+  expect(careStatusText('ADMITTED', { roomNumber: '101', roomType: 'Suite' })).toBe('IPD Hospitalized (Room 101 (Suite))');
+  expect(isPendingSettlement(careStatusText('PENDING_SETTLEMENT'))).toBe(true);
+  expect(isPendingSettlement(careStatusText('SETTLED'))).toBe(false);
+  expect(careStatusText('OUTPATIENT')).toBe('OPD Outpatient');
 });

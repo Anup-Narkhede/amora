@@ -6,9 +6,15 @@ export interface Staff {
   roleType: string;
   credentials: string;
   department: string;
-  phone?: string;
-  status?: string;
-  pin?: string;
-  permissions?: Permissions;
-  isBootstrapAdmin?: boolean;
+  phone: string;
+  status: string;
+  permissions: Permissions;
+  isSetupAdmin: boolean;
+}
+
+/** What the login page may show before anyone has signed in. */
+export interface StaffLogin {
+  id: string;
+  label: string;
+  isSetupAdmin: boolean;
 }

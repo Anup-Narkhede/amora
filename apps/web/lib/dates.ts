@@ -1,12 +1,15 @@
+export const TIME_ZONE = 'Asia/Kolkata';
+
 const pad = (value: number) => String(value).padStart(2, '0');
 
-/** Local calendar date as YYYY-MM-DD. (`toISOString` would give the UTC date.) */
+/** The date a `parseDate` result stands for, as YYYY-MM-DD. */
 export function toIsoDate(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
+/** The hospital's calendar date, whatever time zone the server or browser is in. */
 export function todayLocal(now: Date = new Date()): string {
-  return toIsoDate(now);
+  return now.toLocaleDateString('en-CA', { timeZone: TIME_ZONE });
 }
 
 /** Reads YYYY-MM-DD as local midnight, and any other format as `Date` does. */
@@ -27,12 +30,12 @@ export function addDays(isoDate: string, days: number): string {
 
 /** "Dec 29, 2026" */
 export function formatDate(date: Date = new Date()): string {
-  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: TIME_ZONE });
 }
 
 /** "04:05 PM" */
 export function formatTime(date: Date = new Date()): string {
-  return date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+  return date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', timeZone: TIME_ZONE });
 }
 
 /** Whether a stored date ("2026-12-02", "Dec 2, 2026" or "Dec 2") is the given day. */

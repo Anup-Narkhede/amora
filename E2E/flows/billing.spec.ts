@@ -1,6 +1,4 @@
-import { expect, test } from '@playwright/test';
-import {
-  admit, discharge, field, openIpd, registerPatient, row, scheduleTherapy, signInToDashboard,
+import { expect, test, admit, discharge, field, openIpd, registerPatient, row, scheduleTherapy, signInToDashboard,
 } from './helpers';
 
 test('B2, B4, B11: a discharge bill settles once and reaches Reports', async ({ page }) => {
@@ -15,7 +13,7 @@ test('B2, B4, B11: a discharge bill settles once and reaches Reports', async ({ 
   await page.getByRole('button', { name: '+ Generate Invoice' }).click();
   await expect(field(page, 'Patient Full Name')).toHaveValue('Ramesh Patil');
   await expect(field(page, 'Total Amount')).toHaveValue('1500');
-  await page.getByRole('button', { name: 'Save Invoice' }).click();
+  await page.getByRole('button', { name: 'Save Invoice' }).dblclick(); // must still make one invoice
   await expect(page.getByText(/discharge settlement updated/)).toBeVisible();
   await expect(row(page, 'Ramesh Patil')).toContainText(/INV-\d{4}-003/);
 

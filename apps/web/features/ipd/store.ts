@@ -1,48 +1,29 @@
-import { KEYS } from '@/lib/storageKeys';
-import { createCollection } from '@/lib/store';
-import type { PendingCharge } from '../billing/types';
-import { patientSource } from '../patients/store';
+import { request } from '@/lib/apiClient';
 import type { Patient } from '../patients/types';
-import { normalizeDiet, normalizeEntry } from './logic';
-import type { CareRecord, Diet, SoapNote, Therapy, Vitals } from './types';
+import type { Room } from '../rooms/types';
+import type { CareRecord, Diet, MealOrder, SoapNote, Therapy, Vitals } from './types';
 
-type PatientRef = Pick<Patient, 'id' | 'uhid'>;
+const forPatient = (patientId: string, path: string) => `patients/${encodeURIComponent(patientId)}/${path}`;
 
-export const vitalsStore = (patient: PatientRef) =>
-  createCollection<Vitals>(KEYS.vitals(patient.id), {
-    ...patientSource(KEYS.vitals, patient),
-    normalize: normalizeEntry('vitals'),
-  });
+export const careStore = {
+  get: (patientId: string) => request<CareRecord>('GET', forPatient(patientId, 'care')),
+  addVitals: (patientId: string, input: Pick<Vitals, 'bp' | 'temp' | 'pulse' | 'spo2'>) =>
+    request<Vitals>('POST', forPatient(patientId, 'vitals'), input),
+  addDiet: (patientId: string, input: Pick<Diet, 'meal' | 'directives'>) =>
+    request<Diet>('POST', forPatient(patientId, 'diets'), input),
+  addTherapy: (patientId: string, input: Pick<Therapy, 'procedure' | 'therapist'>) =>
+    request<Therapy>('POST', forPatient(patientId, 'therapies'), input),
+  addSoapNote: (patientId: string, input: Pick<SoapNote, 'note'>) =>
+    request<SoapNote>('POST', forPatient(patientId, 'soap-notes'), input),
+  admit: (patientId: string, roomId: string) =>
+    request<{ patient: Patient; room: Room }>('POST', forPatient(patientId, 'admission'), { roomId }),
+  discharge: (patientId: string) => request<Patient>('DELETE', forPatient(patientId, 'admission')),
+};
 
-export const dietStore = (patient: PatientRef) =>
-  createCollection<Diet>(KEYS.diets(patient.id), {
-    ...patientSource(KEYS.diets, patient),
-    normalize: normalizeDiet,
-  });
-
-export const therapyStore = (patient: PatientRef) =>
-  createCollection<Therapy>(KEYS.therapies(patient.id), {
-    ...patientSource(KEYS.therapies, patient),
-    normalize: normalizeEntry('therapy'),
-  });
-
-export const soapNoteStore = (patient: PatientRef) =>
-  createCollection<SoapNote>(KEYS.soapNotes(patient.id), {
-    ...patientSource(KEYS.soapNotes, patient),
-    normalize: normalizeEntry('soap'),
-  });
-
-export const pendingChargeStore = (patient: PatientRef) =>
-  createCollection<PendingCharge>(
-    KEYS.pendingCharges(patient.id),
-    patientSource(KEYS.pendingCharges, patient)
-  );
-
-export async function loadCareRecord(patient: PatientRef): Promise<CareRecord> {
-  const [vitals, diets, therapies] = await Promise.all([
-    vitalsStore(patient).list(),
-    dietStore(patient).list(),
-    therapyStore(patient).list(),
-  ]);
-  return { vitals, diets, therapies };
-}
+export const mealOrderStore = {
+  /** One day's meals, or all of them with null. */
+  list: (isoDate: string | null) =>
+    request<MealOrder[]>('GET', isoDate ? `meal-orders?date=${isoDate}` : 'meal-orders'),
+  setStatus: (id: string, status: string) =>
+    request<Diet>('PATCH', `meal-orders/${encodeURIComponent(id)}`, { status }),
+};

@@ -1,5 +1,4 @@
-import { expect, test } from '@playwright/test';
-import { signInToDashboard } from './helpers';
+import { expect, test, signInToDashboard } from './helpers';
 
 const PAGES: [path: string, heading: RegExp][] = [
   ['/', /Clinical Operations Command Center/],
@@ -17,8 +16,8 @@ const PAGES: [path: string, heading: RegExp][] = [
   ['/staff-access', /Staff Access/],
   ['/therapist', /Therapist/],
   ['/settings', /Hospital Branding/],
-  ['/patients/ekta-tyagi-001', /Ekta Tyagi/],
-  ['/ipd/ekta-tyagi-001', /Ekta Tyagi/],
+  ['/patients/UHID-2026-0001', /Ekta Tyagi/],
+  ['/ipd/UHID-2026-0001', /Ekta Tyagi/],
 ];
 
 // Split in two so they can run side by side.

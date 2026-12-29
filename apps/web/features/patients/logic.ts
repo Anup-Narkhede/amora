@@ -13,6 +13,23 @@ export function admittedStatus(room: { roomNumber: string; roomType: string }): 
   return `IPD Hospitalized (Room ${room.roomNumber} (${room.roomType}))`;
 }
 
+/** The status shown on screen for a stored status. */
+export function careStatusText(
+  status: 'OUTPATIENT' | 'ADMITTED' | 'PENDING_SETTLEMENT' | 'SETTLED',
+  room?: { roomNumber: string; roomType: string }
+): string {
+  switch (status) {
+    case 'ADMITTED':
+      return room ? admittedStatus(room) : 'IPD Hospitalized';
+    case 'PENDING_SETTLEMENT':
+      return CARE_STATUS.pendingSettlement;
+    case 'SETTLED':
+      return CARE_STATUS.settled;
+    default:
+      return CARE_STATUS.outpatient;
+  }
+}
+
 export function isHospitalized(status?: string): boolean {
   return String(status ?? '').includes('IPD Hospitalized');
 }
@@ -40,7 +57,7 @@ export interface PatientInput {
   dob?: string;
 }
 
-export function createPatient(input: PatientInput, existing: Patient[], now: Date = new Date()): Patient {
+export function createPatient(input: PatientInput, existing: Pick<Patient, 'uhid'>[], now: Date = new Date()): Patient {
   const fullName = input.fullName.trim().replace(/\s+/g, ' ');
   const phone = input.phone.trim();
   if (!fullName || !phone) throw new AppError('Patient full name and phone number are required.');
