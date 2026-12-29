@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  admittedStatus, calculateAge, careStatusText, createPatient, isHospitalized, isPendingSettlement, searchPatients,
+  admittedStatus, calculateAge, careStatusText, createPatient, isHospitalized, isPendingSettlement, searchPatients, shortStatus,
 } from '@/features/patients/logic';
 import { patient } from '../fixtures/records';
 
@@ -64,3 +64,12 @@ it('careStatusText names the room, and settled stays settled', () => {
   expect(isPendingSettlement(careStatusText('SETTLED'))).toBe(false);
   expect(careStatusText('OUTPATIENT')).toBe('OPD Outpatient');
 });
+
+it.each([
+  ['IPD Hospitalized (Room 103 (Private Recovery Room))', 'In Room 103'],
+  ['IPD Hospitalized (Room Bed 5 (Suite))', 'In Room Bed 5'],
+  ['IPD Hospitalized', 'Admitted'],
+  ['Discharged (Pending Bill Settlement)', 'Discharged, bill due'],
+  ['Discharged (Bill Settled)', 'Discharged'],
+  ['OPD Outpatient', 'Outpatient'],
+])('shortStatus(%j) → %s', (status, expected) => expect(shortStatus(status)).toBe(expected));

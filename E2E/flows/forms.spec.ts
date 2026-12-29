@@ -1,105 +1,129 @@
-import { expect, test, field, openChart, openIpd, admit, row, signIn, signInToDashboard } from './helpers';
+import { expect, openChart, row, signIn, signInToDashboard, test } from './helpers';
 
 test('books and completes an appointment', async ({ page }) => {
   await signInToDashboard(page);
   await page.goto('/appointments');
-  await page.getByRole('button', { name: '+ Book Appointment' }).click();
-  await page.getByRole('button', { name: 'Confirm Appointment' }).click();
-  await expect(page.getByText(/Appointment booked for Santosh Raskar/)).toBeVisible();
-  await page.reload();
-  await page.getByRole('button', { name: /Mark Completed/ }).click();
-  await expect(page.getByRole('button', { name: /Mark Completed/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Book appointment' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Book appointment' }).click();
+  await expect(page.getByText('Appointment booked for Santosh Raskar.')).toBeVisible();
+  await page.goto('/');
+  await expect(page.getByRole('table', { name: 'Appointments today' })).toContainText('Santosh Raskar');
+  await page.goto('/appointments');
+  await page.getByRole('button', { name: 'Complete' }).click();
+  await expect(row(page, 'Santosh Raskar')).toContainText('Completed');
 });
 
 test('issues a prescription', async ({ page }) => {
   await signInToDashboard(page);
   await page.goto('/prescriptions');
-  await page.getByRole('button', { name: /Create New Rx/ }).click();
-  await field(page, 'Diagnosis / Clinical Notes').fill('Amavata');
-  await page.getByPlaceholder('e.g. Yograj Guggulu').fill('Triphala');
-  await page.getByRole('button', { name: 'Issue Prescription' }).click();
+  await page.getByRole('button', { name: 'New prescription' }).click();
+  await page.getByLabel('Diagnosis').fill('Amavata');
+  await page.getByRole('textbox', { name: 'Medicine' }).fill('Triphala');
+  await page.getByRole('button', { name: 'Issue prescription' }).click();
   await expect(page.getByText('Prescription issued for Santosh Raskar.')).toBeVisible();
   await page.reload();
-  await expect(page.getByText('Amavata').first()).toBeVisible();
+  await expect(row(page, 'Amavata')).toContainText('Triphala');
 });
 
 test('adds and adjusts stock', async ({ page }) => {
   await signInToDashboard(page);
   await page.goto('/inventory');
-  await page.getByRole('button', { name: /Add New Formulation/ }).click();
-  await field(page, 'Medicine Name').fill('Narayan Oil');
-  await field(page, 'Stock Qty').fill('5');
-  await page.getByRole('button', { name: 'Save Formulation' }).click();
-  await row(page, 'Narayan Oil').getByRole('button', { name: '+10' }).click();
-  await expect(row(page, 'Narayan Oil')).toContainText('15');
-  await page.reload();
-  await expect(row(page, 'Narayan Oil')).toContainText('15');
+  await page.getByRole('button', { name: 'Add medicine' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Name').fill('Narayan Oil');
+  await dialog.getByLabel('Quantity').fill('5');
+  await dialog.getByLabel('Price per unit').fill('150.50');
+  await dialog.getByRole('button', { name: 'Add medicine' }).click();
+  await expect(row(page, 'Narayan Oil')).toContainText('₹150.50');
+  await page.getByRole('button', { name: 'Add 10 Narayan Oil' }).click();
+  await expect(row(page, 'Narayan Oil')).toContainText('15 Liters');
+});
+
+test('keeps a form open and explains the problem', async ({ page }) => {
+  await signInToDashboard(page);
+  await page.goto('/rooms');
+  await page.getByRole('button', { name: 'Add room' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Room number').fill('101');
+  await dialog.getByRole('button', { name: 'Add room' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('already exists');
+  await dialog.getByLabel('Room number').fill('301');
+  await dialog.getByRole('button', { name: 'Add room' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(row(page, 'Room 301')).toBeVisible();
 });
 
 test('adds and deletes a treatment', async ({ page }) => {
   await signInToDashboard(page);
   await page.goto('/treatments');
-  await field(page, 'Treatment / Service Name').fill('Udvartana');
-  await field(page, 'Standard Price').fill('650');
-  await page.getByRole('button', { name: 'Save to Rate Master' }).click();
-  await expect(row(page, 'Udvartana')).toContainText('650');
-  await row(page, 'Udvartana').getByRole('button', { name: 'Delete' }).click();
-  await page.getByRole('button', { name: 'Confirm Delete' }).click();
+  await page.getByRole('button', { name: 'Add treatment' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Name').fill('Udvartana');
+  await dialog.getByLabel('Price').fill('650');
+  await dialog.getByRole('button', { name: 'Add treatment' }).click();
+  await expect(row(page, 'Udvartana')).toContainText('₹650');
+  await page.getByRole('button', { name: 'Delete Udvartana' }).click();
+  await page.getByRole('button', { name: 'Delete treatment' }).click();
   await expect(row(page, 'Udvartana')).toHaveCount(0);
 });
 
-test('saved hospital settings show in the top bar', async ({ page }) => {
+test('saved hospital settings show in the menu', async ({ page }) => {
   await signInToDashboard(page);
   await page.goto('/settings');
-  await expect(field(page, 'Contact Phone Number')).not.toHaveValue('');
-  await field(page, 'Hospital / Clinic Name').fill('Amora Test Clinic');
-  await page.getByRole('button', { name: 'Save Hospital Settings' }).click();
-  await expect(page.locator('nav').getByRole('heading', { name: 'Amora Test Clinic' })).toBeVisible();
+  await page.getByLabel('Hospital name').fill('Amora Test Clinic');
+  await page.getByRole('button', { name: 'Save settings' }).click();
+  await expect(page.getByRole('button', { name: /Amora Test Clinic/ })).toBeVisible();
   await page.reload();
-  await expect(field(page, 'Hospital / Clinic Name')).toHaveValue('Amora Test Clinic');
+  await expect(page.getByLabel('Hospital name')).toHaveValue('Amora Test Clinic');
 });
 
-test('saves a consultation and an inpatient round', async ({ page }) => {
+test('saves a consultation', async ({ page }) => {
   await signInToDashboard(page);
   await openChart(page, 'Ekta Tyagi');
-  await page.getByRole('button', { name: /Start OPD Consultation/ }).click();
-  await page.getByPlaceholder('Type symptoms...').fill('Back pain');
-  await page.getByPlaceholder('e.g. Katishoola / Gridhrasi').fill('Katishoola');
-  await page.getByPlaceholder('Medicine Name').fill('Triphala');
-  await page.locator('form button[type=submit]').click();
-  await expect(page.getByText('Katishoola').first()).toBeVisible();
+  await page.getByRole('button', { name: 'New consultation' }).click();
+  await page.getByLabel('BP (mmHg)').fill('118/76');
+  await page.getByLabel('Complaints').fill('Back pain');
+  await page.getByLabel('Diagnosis').fill('Katishoola');
+  await page.getByRole('textbox', { name: 'Medicine' }).fill('Triphala');
+  await page.getByRole('button', { name: 'Save consultation' }).click();
+  await expect(page.getByRole('heading', { name: 'Katishoola' })).toBeVisible();
   await page.reload();
-  await expect(page.getByText('Katishoola').first()).toBeVisible();
-
-  await admit(page, 'Ekta Tyagi', '101');
-  await openIpd(page, 'Ekta Tyagi');
-  await page.getByRole('button', { name: /^Save V/ }).click();
-  await expect(row(page, '98.6 °F')).toBeVisible();
-  await page.getByRole('button', { name: /Doctor SOAP Notes/ }).click();
-  await field(page, 'SOAP Notes *').fill('Improving');
-  await page.getByRole('button', { name: /^Save Rou/ }).click();
-  await expect(row(page, 'Improving')).toBeVisible();
+  const note = page.getByRole('article');
+  await expect(note).toContainText('118/76 mmHg');
+  await expect(note).toContainText('Triphala');
+  await expect(note).not.toContainText('Pulse'); // it wasn't measured
 });
 
 test('a new staff member signs in with a changed PIN and only sees what they may', async ({ page }) => {
   await signInToDashboard(page);
   await page.goto('/staff');
-  await field(page, 'Full Name').fill('Sunita Rao');
-  await field(page, 'Role Classification').selectOption({ label: 'Therapist' });
-  await field(page, 'Credentials / Registration No.').fill('Certified');
-  await page.getByRole('button', { name: '+ Register Staff Member' }).click();
-  await expect(page.getByText('Sunita Rao added to the staff roster.')).toBeVisible();
+  await page.getByRole('button', { name: 'Add staff' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Full name').fill('Sunita Rao');
+  await dialog.getByLabel('Role').selectOption('Therapist');
+  await dialog.getByLabel('Qualification').fill('Certified');
+  await dialog.getByRole('button', { name: 'Add staff' }).click();
+  await expect(row(page, 'Sunita Rao')).toBeVisible();
 
   await page.goto('/staff-access');
-  await page.getByRole('button', { name: /Sunita Rao/ }).first().click();
-  await page.getByPlaceholder('Enter 4-6 digit PIN...').fill('4321');
-  await page.getByRole('button', { name: 'Update PIN' }).click();
-  await expect(page.getByText('Login PIN updated for Sunita Rao')).toBeVisible();
+  const member = page.getByLabel('Staff member');
+  await member.selectOption((await member.locator('option', { hasText: 'Sunita Rao' }).getAttribute('value'))!);
+  await page.getByRole('checkbox', { name: 'View kitchen' }).click();
+  await page.getByRole('button', { name: 'Save permissions' }).click();
+  await expect(page.getByText('Permissions saved for Sunita Rao.')).toBeVisible();
+  await page.getByLabel('New PIN').fill('4321');
+  await page.getByRole('button', { name: 'Change PIN' }).click();
+  await expect(page.getByText('PIN changed for Sunita Rao.')).toBeVisible();
 
   await signIn(page, '4321', 'Sunita Rao');
-  await expect(page.getByText('Sunita Rao (Therapist)')).toBeVisible();
+  await expect(page.getByText('Welcome, Sunita Rao')).toBeVisible();
+  const menu = page.getByRole('navigation', { name: 'Main' });
+  await expect(menu.getByRole('link', { name: 'Rooms' })).toBeVisible();
+  await expect(menu.getByRole('link', { name: 'Kitchen' })).toHaveCount(0);
+  await expect(menu.getByRole('link', { name: 'Reports' })).toHaveCount(0);
   await page.goto('/reports');
-  await expect(page.getByRole('heading', { name: 'Clinical Operations Command Center' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
   await page.goto('/rooms');
-  await expect(page.getByText('View Only').first()).toBeVisible();
+  await expect(row(page, 'Room 101')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add room' })).toHaveCount(0);
 });

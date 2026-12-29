@@ -37,10 +37,11 @@ npx playwright install chromium
 |---|---|
 | `npm run test:unit` | Each rule: given input, expected output |
 | `npm run test:api` | The API and database: saving, permissions, and people acting at the same moment |
-| `npm run test:e2e` | Full journeys in a real browser |
+| `npm run test:e2e` | Full journeys in a real browser, on desktop, tablet and phone, plus accessibility |
 | `npm test` | All three |
 | `npm run typecheck` | Types |
-| `npm run build` | Production build. Stop the dev server first: they share a folder. |
+| `npm run lint` | Common mistakes in the code |
+| `npm run build` | Production build |
 
 Tests use a separate database, `hms_test`, and never touch your data.
 
@@ -49,8 +50,11 @@ Tests use a separate database, `hms_test`, and never touch your data.
 ```text
 apps/web/
   app/              Pages, and the API under app/api
-  components/       Shared parts of the screen
-  features/<name>/  logic.ts   Rules as plain functions
+  components/app/   Shared parts: page layout, tables, forms, pop-ups, menu
+  components/print/ Printed documents, with the hospital's letterhead
+  components/ui/    shadcn/ui components, ours to change
+  features/<name>/  components/  Parts used only by this feature
+                    logic.ts   Rules as plain functions
                     server.ts  Reads and writes the database, using those rules
                     store.ts   How pages call the API
   lib/              Dates, money, IDs and errors
@@ -61,6 +65,22 @@ scripts/db.mjs      Runs the local database
 ```
 
 A change travels: **page → store → API route → server → database**.
+
+## Changing the look
+
+All colours and the corner radius are at the top of `app/globals.css`, for light and dark. Change
+`--primary` to rebrand the app. Build screens from these, so they stay consistent:
+
+| Need | Use |
+|---|---|
+| Page and title | `Page`, `PageHeader`, `Section`, `StatCard` |
+| List | `DataTable`. It turns into cards on phones. |
+| Form in a pop-up | `FormDialog` with `TextField`, `SelectField`, `TextAreaField`, `CheckboxField` |
+| "Are you sure?" | `ConfirmDialog` |
+| Save, refresh and show a message | `useAction` |
+| Print | `usePrint` with `PrintDocument` |
+
+To add another shadcn/ui component, run `npx shadcn@latest add <name>` in `apps/web`.
 
 ## Adding a feature
 

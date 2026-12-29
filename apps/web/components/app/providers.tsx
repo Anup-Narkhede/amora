@@ -1,12 +1,14 @@
 'use client';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import React, { useEffect, useState } from 'react';
+import { ThemeProvider } from 'next-themes';
+import { useEffect, useState } from 'react';
+import { Toaster } from '@/components/ui/sonner';
 import { SESSION_KEY } from '@/features/session/store';
 import { SIGNED_OUT } from '@/lib/apiClient';
 import { AppError } from '@/lib/errors';
 
-export default function QueryProvider({ children }: { children: React.ReactNode }) {
+export default function Providers({ children }: { children: React.ReactNode }) {
   const [client] = useState(
     () =>
       new QueryClient({
@@ -26,5 +28,10 @@ export default function QueryProvider({ children }: { children: React.ReactNode 
     return () => window.removeEventListener(SIGNED_OUT, recheck);
   }, [client]);
 
-  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  return (
+    <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange>
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      <Toaster position="top-center" closeButton />
+    </ThemeProvider>
+  );
 }

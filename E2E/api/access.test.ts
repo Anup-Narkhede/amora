@@ -62,7 +62,7 @@ describe('permissions', () => {
     expect((await client.get('rooms')).status).toBe(200);
     expect((await client.post('rooms', { roomNumber: '9', roomType: 'x', dailyRate: 1, bedCapacity: 1 })).status).toBe(403);
     expect((await client.post('patients/UHID-2026-0001/soap-notes', { note: 'x' })).status).toBe(403);
-    expect((await client.post('patients/UHID-2026-0001/vitals', { bp: '', temp: '', pulse: '', spo2: '' })).status).toBe(200);
+    expect((await client.post('patients/UHID-2026-0001/vitals', { bp: '120/80', temp: '', pulse: '', spo2: '' })).status).toBe(200);
   });
   it('apply to an open session as soon as they change', async () => {
     const { client, hospitalId } = await demoHospital();

@@ -15,12 +15,14 @@
     "test:unit": "vitest run --config E2E/vitest.config.mts --project unit",
     "test:api": "npm run db:start && vitest run --config E2E/vitest.config.mts --project api",
     "test:e2e": "npm run db:start && playwright test --config E2E/playwright.config.ts",
-    "test": "npm run test:unit && npm run test:api && npm run test:e2e"
+    "test": "npm run test:unit && npm run test:api && npm run test:e2e",
+    "lint": "npm run lint --workspace web"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.13.0",
     "@playwright/test": "^1.66.1",
+    "embedded-postgres": "17.12.0-beta.19",
     "typescript": "^5.9.3",
-    "vitest": "^4.1.12",
-    "embedded-postgres": "17.12.0-beta.19"
+    "vitest": "^4.1.12"
   }
 }

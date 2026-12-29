@@ -1,14 +1,14 @@
-import { expect, test, admit, discharge, field, openIpd, orderMeal, registerPatient, row, scheduleTherapy, signInToDashboard,
+import { expect, test, admit, discharge, openIpd, orderMeal, registerPatient, row, addTherapy, signInToDashboard,
 } from './helpers';
 
 test('B1: admitting a demo patient fills the bed and keeps every other patient', async ({ page }) => {
   await signInToDashboard(page);
   await admit(page, 'Ekta Tyagi', '101');
-  await page.goto('/');
-  await expect(row(page, 'Ekta Tyagi')).toContainText('IPD Hospitalized (Room 101');
+  await page.goto('/patients');
+  await expect(row(page, 'Ekta Tyagi')).toContainText('In Room 101');
   await expect(row(page, 'Santosh Raskar')).toBeVisible();
   await page.goto('/rooms');
-  await expect(row(page, 'Room 101')).toContainText('OCCUPIED');
+  await expect(row(page, 'Room 101')).toContainText('Full');
   await expect(row(page, 'Room 101')).toContainText('Ekta Tyagi');
 });
 
@@ -17,27 +17,26 @@ test('B3: an inpatient therapy reaches the therapist, and discharge frees the be
   await registerPatient(page, 'Ramesh Patil');
   await admit(page, 'Ramesh Patil', '101');
   await openIpd(page, 'Ramesh Patil');
-  await scheduleTherapy(page, 'Shirodhara — ₹1500 (45 Mins)');
+  await addTherapy(page, 'Shirodhara — ₹1500 (45 Mins)');
 
   await page.goto('/therapist');
-  await expect(page.getByRole('heading', { name: 'Ramesh Patil' })).toBeVisible();
-  await expect(page.getByText('Shirodhara').first()).toBeVisible();
+  await expect(row(page, 'Ramesh Patil')).toContainText('Shirodhara');
 
   await discharge(page, 'Ramesh Patil');
   await page.goto('/rooms');
-  await expect(row(page, 'Room 101')).toContainText('AVAILABLE');
+  await expect(row(page, 'Room 101')).toContainText('Available');
 });
 
 test('B3: a Panchakarma protocol appears day by day for the therapist', async ({ page }) => {
   await signInToDashboard(page);
   await page.goto('/panchakarma');
-  await page.getByRole('button', { name: /Assign New Therapy Protocol/ }).click();
-  await field(page, 'Therapist *').fill('Anand');
-  await field(page, 'Total Days').fill('3');
-  await page.getByRole('button', { name: 'Assign Therapy Protocol', exact: true }).click();
-  await expect(page.getByText(/Assigned Abhyanga & Swedana \(3 days\)/)).toBeVisible();
+  await page.getByRole('button', { name: 'Assign therapy' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Number of days').fill('3');
+  await dialog.getByRole('button', { name: 'Assign therapy' }).click();
+  await expect(page.getByText(/Abhyanga & Swedana assigned to .* for 3 days/)).toBeVisible();
   await page.goto('/therapist');
-  await expect(page.getByText('Total Duration: 3 Days')).toBeVisible();
+  await expect(row(page, 'Abhyanga & Swedana')).toContainText('1 of 3');
 });
 
 test('B7: a shared room stays available while it has a free bed', async ({ page }) => {
@@ -45,21 +44,22 @@ test('B7: a shared room stays available while it has a free bed', async ({ page 
   await registerPatient(page, 'Ramesh Patil');
   await registerPatient(page, 'Suresh Kale');
   await page.goto('/rooms');
-  await page.getByRole('button', { name: /Add Room \/ Bed/ }).click();
-  await field(page, /Room \/ Bed (No|Number)/i).fill('201');
-  await field(page, /Bed.*Capacity|Capacity/i).fill('2');
-  await page.locator('form button[type=submit]').last().click();
+  await page.getByRole('button', { name: 'Add room' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Room number').fill('201');
+  await dialog.getByLabel('Number of beds').fill('2');
+  await dialog.getByRole('button', { name: 'Add room' }).click();
   await expect(row(page, 'Room 201')).toBeVisible();
 
   await admit(page, 'Ramesh Patil', '201');
   await admit(page, 'Suresh Kale', '201');
   await page.goto('/rooms');
-  await expect(row(page, 'Room 201')).toContainText('OCCUPIED');
+  await expect(row(page, 'Room 201')).toContainText('Full');
 
   await discharge(page, 'Ramesh Patil');
   await page.goto('/rooms');
-  await expect(row(page, 'Room 201')).toContainText('Suresh Kale (1/2 beds)');
-  await expect(row(page, 'Room 201')).toContainText('AVAILABLE');
+  await expect(row(page, 'Room 201')).toContainText('1 of 2');
+  await expect(row(page, 'Room 201')).toContainText('Available');
 });
 
 test('B10, B12: the kitchen sees each meal and updates only the chosen one', async ({ page }) => {
@@ -75,4 +75,15 @@ test('B10, B12: the kitchen sees each meal and updates only the chosen one', asy
   await row(page, 'Mung Yusha').locator('select').selectOption('Delivered');
   await expect(row(page, 'Mung Yusha').locator('select')).toHaveValue('Delivered');
   await expect(row(page, 'Laja Manda').locator('select')).toHaveValue('Ordered for Kitchen');
+});
+
+test('vitals left blank are recorded as not measured, never guessed', async ({ page }) => {
+  await signInToDashboard(page);
+  await admit(page, 'Ekta Tyagi', '101');
+  await openIpd(page, 'Ekta Tyagi');
+  await page.getByRole('button', { name: 'Save vitals' }).click();
+  await expect(page.getByText('Enter at least one reading.')).toBeVisible();
+  await page.getByLabel('Pulse (bpm)').fill('88');
+  await page.getByRole('button', { name: 'Save vitals' }).click();
+  await expect(row(page, '88 bpm')).toContainText('Not measured');
 });

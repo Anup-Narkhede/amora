@@ -108,16 +108,21 @@ describe('billing', () => {
     const { client, patientId, roomId } = await demoHospital();
     const ekta = await patientId('Ekta Tyagi');
     await client.post(`patients/${ekta}/admission`, { roomId: await roomId('101') });
-    await client.post(`patients/${ekta}/therapies`, { procedure: 'Shirodhara — ₹1500 (45 Mins)', therapist: 'Anand' });
+    const shirodhara = { procedure: 'Shirodhara — ₹1500 (45 Mins)', therapist: 'Anand' };
+    const { data: therapy } = await client.post(`patients/${ekta}/therapies`, shirodhara);
+    await client.post(`patients/${ekta}/therapies`, shirodhara);
     await client.call('DELETE', `patients/${ekta}/admission`);
     const { data: billable } = await client.get(`patients/${ekta}/billable`);
-    expect(billable.options).toMatchObject([{ name: 'Shirodhara', rate: 1500 }]);
+    expect(billable.options).toHaveLength(2);
 
-    const input = { patientId: ekta, patientName: '', items: [{ description: 'Shirodhara', amount: 1500.55 }], amount: 1500.55, paymentMode: 'Cash' };
+    const input = { patientId: ekta, patientName: '', items: [{ description: 'Shirodhara', amount: 1500.55, therapyId: therapy.id }], amount: 1500.55, paymentMode: 'Cash' };
     const { data } = await client.post('invoices', input);
     expect(data).toMatchObject({ settled: true, invoice: { invoiceNo: expect.stringMatching(/-003$/), amount: 1500.55, date: todayLocal() } });
     expect((await client.get(`patients/${ekta}`)).data.careStatus).toBe('Discharged (Bill Settled)');
-    expect((await client.get(`patients/${ekta}/billable`)).data.options).toEqual([]);
+    // Only the therapy on the invoice is billed, not the other one with the same name.
+    const { data: left } = await client.get(`patients/${ekta}/billable`);
+    expect(left.options).toMatchObject([{ name: 'Shirodhara' }]);
+    expect(left.options[0].therapyId).not.toBe(therapy.id);
     expect((await client.post('invoices', input)).data.settled).toBe(false);
     expect((await client.get('invoices')).data).toHaveLength(4);
   });

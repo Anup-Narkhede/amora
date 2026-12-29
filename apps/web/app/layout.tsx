@@ -1,24 +1,25 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
+import { Geist } from 'next/font/google';
+import AppShell from '@/components/app/app-shell';
+import Providers from '@/components/app/providers';
 import './globals.css';
-import ChromeShell from '../components/ChromeShell';
-import QueryProvider from '../components/QueryProvider';
+
+const geist = Geist({ subsets: ['latin'], variable: '--font-geist' });
 
 export const metadata: Metadata = {
-  title: 'Multi-Tenant HMS Portal',
-  description: 'Hospital & Clinical Management System',
+  title: 'Hospital Management System',
+  description: 'Patients, inpatient care, therapies, billing and stock in one place',
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export const viewport: Viewport = { width: 'device-width', initialScale: 1 };
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <body className="bg-[#070b14] text-slate-100 min-h-screen flex flex-col font-sans antialiased">
-        <QueryProvider>
-          <ChromeShell>{children}</ChromeShell>
-        </QueryProvider>
+    <html lang="en" suppressHydrationWarning className={geist.variable}>
+      <body>
+        <Providers>
+          <AppShell>{children}</AppShell>
+        </Providers>
       </body>
     </html>
   );

@@ -19,10 +19,14 @@ it('createTherapy records the name, price and date', () => {
   expect(() => createTherapy('', 'Anand', NOW)).toThrow('procedure');
 });
 
-it('createVitals adds units and defaults', () =>
-  expect(createVitals({ bp: ' ', temp: '99', pulse: '', spo2: '97', nurse: 'Priya' }, NOW)).toMatchObject({
-    bp: '120/80', temp: '99 °F', pulse: '72 bpm', spo2: '97%', date: 'Dec 29, 2026 04:05 PM',
-  }));
+describe('createVitals', () => {
+  it('adds units, and never invents a reading that was left blank', () =>
+    expect(createVitals({ bp: ' ', temp: '99', pulse: '', spo2: '97%', nurse: 'Priya' }, NOW)).toMatchObject({
+      bp: 'Not measured', temp: '99 °F', pulse: 'Not measured', spo2: '97%', date: 'Dec 29, 2026 04:05 PM',
+    }));
+  it('needs at least one reading', () =>
+    expect(() => createVitals({ bp: '', temp: ' ', pulse: '', spo2: '', nurse: 'Priya' }, NOW)).toThrow('at least one'));
+});
 
 describe('meals', () => {
   it('B10: every meal gets its own id', () =>

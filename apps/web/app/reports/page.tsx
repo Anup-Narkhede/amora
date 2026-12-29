@@ -1,55 +1,41 @@
 'use client';
 
-import React from 'react';
-import { useRouter } from 'next/navigation';
-import { totalRevenue as sumRevenue } from '@/features/billing/logic';
+import { CalendarDays, FileText, IndianRupee } from 'lucide-react';
+import { useState } from 'react';
+import { TextField } from '@/components/app/fields';
+import { Page, PageHeader, PageLoading, Section, StatCard } from '@/components/app/page';
+import { InvoiceTable } from '@/features/billing/components/invoice-table';
+import { invoicesBetween, totalRevenue } from '@/features/billing/logic';
 import { invoiceStore } from '@/features/billing/store';
 import { useSession } from '@/features/session/useSession';
-import { useFacility } from '@/features/settings/useFacility';
+import { todayLocal } from '@/lib/dates';
 import { useCollection } from '@/lib/hooks';
+import { formatRupees } from '@/lib/money';
 
-export default function FinancialReportsPage() {
-  const router = useRouter();
+export default function ReportsPage() {
   const session = useSession('reports');
-  const activeHospitalId = session?.hospitalId ?? '';
-  const facilitySubtitle = `${useFacility()?.hospitalName ?? ''} • NABH & Statutory Audit Financial Reconciliation Ledger`;
-  const { data: invoices, error } = useCollection(session?.hospitalId ?? null, invoiceStore);
-  const totalRevenue = sumRevenue(invoices);
-
-  if (!session) {
-    return <div className="min-h-screen bg-[#070b14]" />;
-  }
+  const { data: invoices, loading, error } = useCollection(session?.hospitalId ?? null, invoiceStore);
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  if (!session) return <PageLoading />;
+  const shown = invoicesBetween(invoices, from, to);
+  const today = todayLocal();
 
   return (
-    <div className="min-h-screen bg-[#070b14] text-slate-100 p-8 space-y-8">
-      <div className="flex justify-between items-center border-b border-slate-800 pb-6">
-        <div>
-          <button
-            type="button"
-            onClick={() => router.push('/')}
-            className="text-emerald-400 text-xs font-bold hover:underline mb-2 block uppercase tracking-wider"
-          >
-            &larr; Back to Main Dashboard
-          </button>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-400 bg-emerald-950/80 px-2.5 py-0.5 rounded border border-emerald-800">
-              Tenant ID: {activeHospitalId}
-            </span>
-          </div>
-          <h1 className="text-3xl font-black text-white tracking-tight">Daily Financial & Sales Summary</h1>
-          <p className="text-xs text-slate-400 mt-1">{facilitySubtitle}</p>
-        </div>
+    <Page>
+      <PageHeader title="Reports" description="Income from invoices" />
+      <div className="grid grid-cols-2 gap-3 sm:max-w-md">
+        <TextField label="From" type="date" max={to || undefined} value={from} onChange={setFrom} />
+        <TextField label="To" type="date" min={from || undefined} value={to} onChange={setTo} />
       </div>
-
-      <div className="bg-[#0b1120] border border-slate-800 p-6 rounded-2xl space-y-4">
-        <h2 className="text-sm font-bold text-emerald-400 uppercase">
-          Total Gross Billed Revenue: ₹{totalRevenue.toLocaleString('en-IN')}
-        </h2>
-        {error && <p className="text-xs text-rose-300">{error}</p>}
-        <p className="text-xs text-slate-400">
-          Showing {invoices.length} recorded invoices in audit ledger for {activeHospitalId}.
-        </p>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+        <StatCard label={from || to ? 'Income in this period' : 'Total income'} value={formatRupees(totalRevenue(shown))} icon={IndianRupee} />
+        <StatCard label="Invoices" value={shown.length} icon={FileText} tone="text-info" />
+        <StatCard label="Income today" value={formatRupees(totalRevenue(invoicesBetween(invoices, today, today)))} icon={CalendarDays} tone="text-chart-4" />
       </div>
-    </div>
+      <Section title="Invoices">
+        <InvoiceTable invoices={shown} loading={loading} error={error} empty="No invoices in this period." />
+      </Section>
+    </Page>
   );
 }

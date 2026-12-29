@@ -41,7 +41,7 @@ export async function getBillableCare(db: Db, hospitalId: string, patientId: str
 export const invoiceInput = z.object({
   patientId: text.optional(),
   patientName: text,
-  items: z.array(z.object({ description: text, amount: z.number().min(0) })).max(200),
+  items: z.array(z.object({ description: text, amount: z.number().min(0), therapyId: text.optional() })).max(200),
   amount: z.number(),
   paymentMode: text,
 });
@@ -63,14 +63,14 @@ export async function addInvoice(
       ...invoice,
       hospitalId,
       date: toDbDate(date),
-      items: { create: items.map((item, position) => ({ ...item, position })) },
+      items: { create: items.map(({ description, amount }, position) => ({ description, amount, position })) },
     },
     include: withItems,
   });
   if (!patient) return { invoice: toInvoice(row), settled: false };
 
   await db.therapy.updateMany({
-    where: { patientId: patient.id, invoiceId: null, procedure: { in: items.map((item) => item.description) } },
+    where: { patientId: patient.id, invoiceId: null, id: { in: items.flatMap((item) => item.therapyId ?? []) } },
     data: { invoiceId: row.id },
   });
   const settled = isPendingSettlement(patient.careStatus);

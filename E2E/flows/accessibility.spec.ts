@@ -1,0 +1,38 @@
+import AxeBuilder from '@axe-core/playwright';
+import type { Page } from '@playwright/test';
+import { expect, signInToDashboard, test } from './helpers';
+
+const PAGES = [
+  '/', '/patients', '/appointments', '/prescriptions', '/panchakarma', '/therapist', '/kitchen', '/rooms', '/billing',
+  '/reports', '/inventory', '/treatments', '/staff', '/staff-access', '/settings', '/patients/UHID-2026-0001', '/ipd/UHID-2026-0001',
+];
+
+/** Contrast, labels, headings and roles, to WCAG 2.1 AA. */
+async function problems(page: Page): Promise<string[]> {
+  // Colours are only settled once fades have finished.
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().filter((item) => item.effect?.getTiming().iterations !== Infinity).map((item) => item.finished)));
+  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  return violations.flatMap((rule) => rule.nodes.map((node) => `${rule.id}: ${node.target.join(' ')} – ${node.any[0]?.message ?? rule.help}`));
+}
+
+for (const theme of ['light', 'dark']) {
+  test(`every page meets accessibility checks in ${theme} mode`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.addInitScript((value) => localStorage.setItem('theme', value), theme);
+    await page.goto('/login');
+    await expect(page.getByLabel('Staff member')).toContainText('Vivek Tyagi');
+    const found: Record<string, string[]> = { '/login': await problems(page) };
+    await signInToDashboard(page);
+    for (const path of PAGES) {
+      await page.goto(path);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await expect(page.getByRole('status', { name: /Loading/ })).toHaveCount(0);
+      found[path] = await problems(page);
+    }
+    await page.goto('/billing');
+    await page.getByRole('button', { name: 'New invoice' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    found['new invoice form'] = await problems(page);
+    expect(Object.fromEntries(Object.entries(found).filter(([, list]) => list.length > 0))).toEqual({});
+  });
+}

@@ -5,5 +5,5 @@ test('B9: "today" follows Indian time, not UTC', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-11-10T20:30:00Z'));
   await signInToDashboard(page);
   await page.goto('/appointments');
-  await expect(page.locator('input[type=date]').first()).toHaveValue('2026-11-11');
+  await expect(page.getByLabel('Date')).toHaveValue('2026-11-11');
 });

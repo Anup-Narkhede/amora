@@ -4,3 +4,13 @@ export function parsePrice(raw: unknown): number {
   const match = String(raw ?? '').match(/\d[\d,]*(?:\.\d+)?/);
   return match ? Number(match[0].replace(/,/g, '')) : 0;
 }
+
+/** 1500 → "₹1,500", 1500.5 → "₹1,500.50" */
+export function formatRupees(amount: number | string): string {
+  const value = Number(amount) || 0;
+  return value.toLocaleString('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
+  });
+}

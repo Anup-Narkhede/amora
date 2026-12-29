@@ -14,7 +14,7 @@ export interface Context {
   query: URLSearchParams;
 }
 
-type RouteArgs = { params?: Record<string, string> | Promise<Record<string, string>> };
+type RouteArgs = { params: Promise<Record<string, string>> };
 
 function toResponse(error: unknown): NextResponse {
   const reply = (message: string, status: number) => NextResponse.json({ error: message }, { status });
@@ -33,9 +33,9 @@ function toResponse(error: unknown): NextResponse {
 
 /** Turns errors into JSON answers. For routes that work without signing in. */
 export function publicRoute(run: (request: NextRequest, params: Record<string, string>) => Promise<NextResponse>) {
-  return async (request: NextRequest, args: RouteArgs = {}) => {
+  return async (request: NextRequest, args: RouteArgs) => {
     try {
-      return await run(request, (await args.params) ?? {});
+      return await run(request, await args.params);
     } catch (error) {
       return toResponse(error);
     }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildInvoice, invoiceTotal, therapyOptions, totalRevenue } from '@/features/billing/logic';
+import { buildInvoice, invoicesBetween, invoiceTotal, therapyOptions, totalRevenue } from '@/features/billing/logic';
 import type { Therapy } from '@/features/ipd/types';
 import { patient } from '../fixtures/records';
 
@@ -33,7 +33,7 @@ describe('buildInvoice', () => {
 
 describe('therapyOptions', () => {
   it('offers therapies with a readable price', () =>
-    expect(therapyOptions(patient(), care([therapy()]))).toMatchObject([{ name: 'Shirodhara', rate: 1500, source: 'SCHEDULED_IPD' }]));
+    expect(therapyOptions(patient(), care([therapy()]))).toMatchObject([{ name: 'Shirodhara', rate: 1500, source: 'SCHEDULED_IPD', therapyId: 't1' }]));
   it('B11: skips therapies that are already on an invoice', () =>
     expect(therapyOptions(patient(), care([therapy({ isBilled: true })]))).toEqual([]));
   it('returns nothing for a patient without care', () => expect(therapyOptions(patient(), care())).toEqual([]));
@@ -43,4 +43,13 @@ it('totalRevenue adds every invoice', () => {
   const invoice = buildInvoice({ patientName: 'A', items: [], amount: 0.1, paymentMode: 'Cash' }, [], NOW);
   expect(totalRevenue([invoice, { ...invoice, amount: 0.2 }])).toBeCloseTo(0.3);
   expect(totalRevenue([])).toBe(0);
+});
+
+it('invoicesBetween includes both days and leaves empty ends open', () => {
+  const make = (date: string) => ({ ...buildInvoice({ patientName: 'A', items: [], amount: 1, paymentMode: 'Cash' }, [], NOW), date });
+  const all = ['2026-12-01', '2026-12-15', '2026-12-31'].map(make);
+  const dates = (from: string, to: string) => invoicesBetween(all, from, to).map((invoice) => invoice.date);
+  expect(dates('2026-12-01', '2026-12-15')).toEqual(['2026-12-01', '2026-12-15']);
+  expect(dates('2026-12-02', '')).toHaveLength(2);
+  expect(dates('', '')).toHaveLength(3);
 });

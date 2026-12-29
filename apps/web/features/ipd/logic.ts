@@ -6,17 +6,29 @@ import type { Diet, SoapNote, Therapy, Vitals } from './types';
 
 export const DIET_STATUSES = ['Ordered for Kitchen', 'In Preparation', 'Delivered'] as const;
 
+export const NOT_MEASURED = 'Not measured';
+
+/** Adds the unit. A blank stays blank: a guessed reading could be mistaken for a real one. */
+export function measured(value: string, unit: string): string {
+  const text = value.trim();
+  if (!text) return NOT_MEASURED;
+  return text.endsWith(unit.trim()) ? text : `${text}${unit}`;
+}
+
 export function createVitals(
   input: Pick<Vitals, 'bp' | 'temp' | 'pulse' | 'spo2' | 'nurse'>,
   now: Date = new Date()
 ): Vitals {
+  if (![input.bp, input.temp, input.pulse, input.spo2].some((value) => value.trim())) {
+    throw new AppError('Enter at least one reading.');
+  }
   return {
     id: newId('vitals'),
     date: `${formatDate(now)} ${formatTime(now)}`,
-    bp: input.bp.trim() || '120/80',
-    temp: `${input.temp.trim() || '98.6'} °F`,
-    pulse: `${input.pulse.trim() || '72'} bpm`,
-    spo2: `${input.spo2.trim() || '98'}%`,
+    bp: measured(input.bp, ' mmHg'),
+    temp: measured(input.temp, ' °F'),
+    pulse: measured(input.pulse, ' bpm'),
+    spo2: measured(input.spo2, '%'),
     nurse: input.nurse,
   };
 }

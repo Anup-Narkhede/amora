@@ -1,150 +1,124 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import React, { useEffect, useState } from 'react';
+import { HeartPulse } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import { useState, useSyncExternalStore, type FormEvent } from 'react';
+import { SelectField, TextField } from '@/components/app/fields';
+import { ThemeToggle } from '@/components/app/theme-toggle';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Spinner } from '@/components/ui/spinner';
 import { hospitalStore, lastHospital } from '@/features/hospitals/store';
 import { sessionStore } from '@/features/session/store';
 import { isValidPinFormat } from '@/features/staff/logic';
 import { errorMessage } from '@/lib/errors';
 import { useQuery } from '@/lib/hooks';
 
+const noUpdates = () => () => {};
+
 export default function LoginPage() {
   const router = useRouter();
   const client = useQueryClient();
-  const [chosenHospitalId, setChosenHospitalId] = useState<string | null>(null);
+  const remembered = useSyncExternalStore(noUpdates, lastHospital.get, () => null);
+  const [chosenHospital, setChosenHospital] = useState<string | null>(null);
+  const [chosenStaff, setChosenStaff] = useState('');
+  const [pin, setPin] = useState('');
+  const [error, setError] = useState('');
+  const [pending, setPending] = useState(false);
+
   const { data: hospitals, error: hospitalsError } = useQuery(['hospitals'], hospitalStore.list, []);
-  const activeHospital = hospitals.find((hospital) => hospital.id === chosenHospitalId) ?? hospitals[0];
-  const hospitalId = activeHospital?.id ?? '';
-  const { data: staffList, error: staffError } = useQuery(
+  const hospital = hospitals.find((item) => item.id === (chosenHospital ?? remembered)) ?? hospitals[0];
+  const hospitalId = hospital?.id ?? '';
+  const { data: staff, error: staffError } = useQuery(
     hospitalId ? [hospitalId, 'logins'] : null,
     () => hospitalStore.listLogins(hospitalId),
     []
   );
+  const staffId = (staff.find((item) => item.id === chosenStaff) ?? staff[0])?.id ?? '';
+  const isNewHospital = staff.length === 1 && staff[0].isSetupAdmin;
+  const problem = error || hospitalsError || staffError;
 
-  const [chosenStaffId, setSelectedStaffId] = useState('');
-  const [pin, setPin] = useState('');
-  const [formError, setError] = useState('');
-  const error = formError || hospitalsError || staffError;
-
-  const selectedStaff = staffList.find((staff) => staff.id === chosenStaffId) ?? staffList[0];
-  const selectedStaffId = selectedStaff?.id ?? '';
-  const isUsingBootstrapAdmin = staffList.length === 1 && staffList[0].isSetupAdmin;
-
-  useEffect(() => setChosenHospitalId(lastHospital.get()), []);
-
-  const chooseHospital = (id: string) => {
-    setChosenHospitalId(id);
-    lastHospital.set(id);
-    setError('');
-    setPin('');
-  };
-
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
+  const signIn = async (event: FormEvent) => {
+    event.preventDefault();
     if (!isValidPinFormat(pin)) {
-      setError('PIN must be 4 to 6 digits.');
+      setError('The PIN is 4 to 6 digits.');
       return;
     }
+    setError('');
+    setPending(true);
     try {
-      await sessionStore.signIn({ hospitalId, staffId: selectedStaffId, pin });
+      await sessionStore.signIn({ hospitalId, staffId, pin });
       lastHospital.set(hospitalId);
       client.clear();
       router.push('/');
-    } catch (err) {
-      setError(errorMessage(err));
+    } catch (cause) {
+      setError(errorMessage(cause));
+      setPin('');
+      setPending(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-[#070b14] text-slate-100 flex items-center justify-center p-6">
-      <div className="bg-[#0b1120] border border-slate-800 rounded-2xl p-8 w-full max-w-md shadow-2xl space-y-6">
-        <div className="text-center space-y-2">
-          <span className="text-3xl">🌿</span>
-          <h1 className="text-xl font-black text-white uppercase tracking-wider">Hospital Portal Login</h1>
-          <p className="text-xs text-slate-400">Select Hospital Facility & Authenticate Doctor / Staff</p>
+    <div className="relative grid min-h-dvh place-items-center bg-accent/40 p-4">
+      <div className="absolute top-3 right-3"><ThemeToggle /></div>
+      <div className="flex w-full max-w-sm flex-col gap-6">
+        <div className="flex flex-col items-center gap-3 text-center">
+          <span className="grid size-12 place-items-center rounded-xl bg-primary text-primary-foreground">
+            <HeartPulse aria-hidden className="size-6" />
+          </span>
+          <div>
+            <h1 className="text-xl font-semibold tracking-tight">Sign in</h1>
+            <p className="text-sm text-muted-foreground">Hospital Management System</p>
+          </div>
         </div>
-
-        {error && (
-          <div className="bg-rose-950/80 border border-rose-600 text-rose-200 p-3 rounded-xl text-xs font-bold text-center">
-            {error}
-          </div>
-        )}
-
-        {isUsingBootstrapAdmin && (
-          <div className="bg-emerald-950/60 border border-emerald-800/80 text-emerald-200 p-3 rounded-xl text-[11px] leading-relaxed">
-            No staff registered yet for this facility. Sign in with <span className="font-bold">Hospital Facility Admin</span> (setup PIN: <span className="font-mono font-bold">1234</span>) to add doctors and staff in Staff Master.
-          </div>
-        )}
-
-        <form onSubmit={handleLogin} className="space-y-4 text-xs">
-          <div>
-            <label className="block text-slate-300 font-bold mb-1.5">1. Hospital / Clinic Portal *</label>
-            <select
-              value={hospitalId}
-              onChange={(e) => chooseHospital(e.target.value)}
-              className="w-full p-3 bg-[#070b14] border border-emerald-800/70 rounded-xl text-emerald-300 font-bold"
-            >
-              {hospitals.length === 0 ? (
-                <option value={hospitalId}>{hospitalId}</option>
-              ) : (
-                hospitals.map((h) => (
-                  <option key={h.id} value={h.id}>
-                    {h.name} ({h.city}) [{h.id}]
-                  </option>
-                ))
+        <Card>
+          <CardContent>
+            <form onSubmit={signIn} className="flex flex-col gap-4">
+              {problem && (
+                <Alert variant="destructive" role="alert"><AlertDescription>{problem}</AlertDescription></Alert>
               )}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-slate-300 font-bold mb-1.5">2. Select Doctor / Staff Profile *</label>
-            <select
-              value={selectedStaffId}
-              onChange={(e) => setSelectedStaffId(e.target.value)}
-              disabled={staffList.length === 0}
-              className="w-full p-3 bg-[#070b14] border border-slate-700 rounded-xl text-white font-bold disabled:opacity-50"
-            >
-              {staffList.length === 0 ? (
-                <option value="">No staff available</option>
-              ) : (
-                staffList.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.label}
-                  </option>
-                ))
+              {isNewHospital && (
+                <Alert>
+                  <AlertDescription>
+                    This hospital has no staff yet. Sign in as the administrator with PIN 1234, then add them.
+                  </AlertDescription>
+                </Alert>
               )}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-slate-300 font-bold mb-1.5">3. Security PIN *</label>
-            <input
-              type="password"
-              required
-              autoComplete="one-time-code"
-              inputMode="numeric"
-              maxLength={6}
-              placeholder="Enter 4-6 digit PIN"
-              value={pin}
-              onChange={(e) => setPin(e.target.value)}
-              className="w-full p-3 bg-[#070b14] border border-slate-700 rounded-xl text-white font-mono tracking-widest text-center text-sm"
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={staffList.length === 0}
-            className="w-full py-3 bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-800 disabled:text-slate-500 font-black text-white rounded-xl uppercase tracking-wider shadow-lg transition-colors"
-          >
-            Authenticate & Open Portal &rarr;
-          </button>
-        </form>
-
-        <div className="pt-4 border-t border-slate-800 text-center text-[11px] text-slate-500">
-          {activeHospital ? `${activeHospital.name} • ${activeHospital.city}` : `Portal ID: ${hospitalId}`}
-        </div>
+              <SelectField
+                label="Hospital"
+                value={hospitalId}
+                onChange={(id) => {
+                  setChosenHospital(id);
+                  setError('');
+                  setPin('');
+                }}
+                options={hospitals.map(({ id, name, city }) => ({ value: id, label: city ? `${name} (${city})` : name }))}
+              />
+              <SelectField
+                label="Staff member"
+                value={staffId}
+                onChange={setChosenStaff}
+                options={staff.map(({ id, label }) => ({ value: id, label }))}
+              />
+              <TextField
+                label="PIN"
+                type="password"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                required
+                value={pin}
+                onChange={setPin}
+              />
+              <Button type="submit" size="lg" className="h-10" disabled={!staffId || pending}>
+                {pending && <Spinner />}
+                Sign in
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
       </div>
     </div>
   );

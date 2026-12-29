@@ -1,8 +1,8 @@
-import { expect, test, signIn, signInToDashboard } from './helpers';
+import { expect, signIn, signInToDashboard, test } from './helpers';
 
 test('signs in with the correct PIN', async ({ page }) => {
   await signInToDashboard(page);
-  await expect(page.getByText('Dr. Vivek Tyagi').first()).toBeVisible();
+  await expect(page.getByText('Welcome, Dr. Vivek Tyagi')).toBeVisible();
 });
 
 test('rejects a wrong PIN', async ({ page }) => {
@@ -16,9 +16,9 @@ test('sends signed-out users to login', async ({ page }) => {
   await expect(page).toHaveURL(/\/login$/);
 });
 
-test('locking the session signs the user out', async ({ page }) => {
+test('signing out closes the session', async ({ page }) => {
   await signInToDashboard(page);
-  await page.getByRole('button', { name: /Lock \/ Switch/ }).click();
+  await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/login$/);
   await page.goto('/');
   await expect(page).toHaveURL(/\/login$/);

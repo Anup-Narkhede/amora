@@ -21,79 +21,76 @@ export { expect };
 
 export const DEMO_PIN = '1234';
 
-/** The form control that sits next to a visible label. */
-export function field(scope: Page | Locator, label: string | RegExp): Locator {
-  return scope.locator('label', { hasText: label }).locator('xpath=..').locator('input, select, textarea').first();
-}
-
+/** A table row, or the card it becomes on phones. */
 export function row(page: Page, text: string | RegExp): Locator {
-  return page.locator('tbody tr', { hasText: text });
+  return page.locator('tbody').getByRole('row').filter({ hasText: text });
 }
 
 export async function signIn(page: Page, pin = DEMO_PIN, staffName = 'Vivek Tyagi') {
   await page.goto('/login');
-  const staff = field(page, 'Select Doctor / Staff Profile');
+  const staff = page.getByLabel('Staff member');
   const option = staff.locator('option', { hasText: staffName });
   await expect(option).toBeAttached();
   await staff.selectOption((await option.getAttribute('value'))!);
-  await field(page, 'Security PIN').fill(pin);
-  await page.getByRole('button', { name: /Authenticate & Open Portal/ }).click();
+  await page.getByLabel('PIN').fill(pin);
+  await page.getByRole('button', { name: 'Sign in' }).click();
 }
 
 export async function signInToDashboard(page: Page) {
   await signIn(page);
-  await expect(page.getByRole('heading', { name: 'Clinical Operations Command Center' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
 }
 
 export async function registerPatient(page: Page, name: string, gender = 'MALE') {
-  await page.goto('/');
-  await page.getByRole('button', { name: '+ Register Patient' }).click();
-  await field(page, 'Full Name *').fill(name);
-  await field(page, 'Gender *').selectOption(gender);
-  await field(page, 'Phone Number *').fill('9000000001');
-  await page.getByRole('button', { name: /Save & Register/ }).click();
+  await page.goto('/patients');
+  await page.getByRole('button', { name: 'Register patient' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Full name').fill(name);
+  await dialog.getByLabel('Gender').selectOption(gender);
+  await dialog.getByLabel('Phone').fill('9000000001');
+  await dialog.getByRole('button', { name: 'Register patient' }).click();
   await expect(row(page, name)).toBeVisible();
 }
 
 export async function openChart(page: Page, name: string) {
-  await page.goto('/');
-  await row(page, name).getByRole('button', { name: /Open EHR Chart/ }).click();
-  await expect(page.getByRole('heading', { name })).toBeVisible();
+  await page.goto('/patients');
+  await page.getByRole('link', { name }).click();
+  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
 }
 
 export async function admit(page: Page, name: string, roomNumber: string) {
   await openChart(page, name);
-  await page.getByRole('button', { name: /Admit to IPD Ward/ }).click();
-  const select = field(page, 'Select Available Room / Bed');
-  const value = await select.locator('option', { hasText: `Room ${roomNumber} -` }).getAttribute('value');
+  await page.getByRole('button', { name: 'Admit' }).click();
+  const select = page.getByLabel('Room');
+  const value = await select.locator('option', { hasText: `Room ${roomNumber} ` }).getAttribute('value');
   await select.selectOption(value!);
-  await page.getByRole('button', { name: /Confirm Admission/ }).click();
-  await expect(page.getByText(`Patient admitted to Room ${roomNumber}`)).toBeVisible();
+  await page.getByRole('button', { name: 'Admit patient' }).click();
+  await expect(page.getByText(`${name} admitted to Room ${roomNumber}.`)).toBeVisible();
 }
 
 export async function openIpd(page: Page, name: string) {
   await openChart(page, name);
-  await page.getByRole('button', { name: /Open IPD Command Center/ }).click();
-  await expect(page.getByRole('button', { name: /Shift Vitals/ })).toBeVisible();
+  await page.getByRole('link', { name: 'Inpatient chart' }).click();
+  await expect(page.getByRole('tab', { name: /Vitals/ })).toBeVisible();
 }
 
-export async function scheduleTherapy(page: Page, procedure: string) {
-  await page.getByRole('button', { name: /Panchakarma Schedule/ }).click();
-  await field(page, 'Procedure Name').selectOption({ label: procedure });
-  await page.getByRole('button', { name: /^Schedule/ }).click();
-  await expect(page.getByText('Panchakarma therapy scheduled')).toBeVisible();
+export async function addTherapy(page: Page, procedure: string) {
+  await page.getByRole('tab', { name: /Therapies/ }).click();
+  await page.getByLabel('Procedure').selectOption({ label: procedure });
+  await page.getByRole('button', { name: 'Add therapy' }).click();
+  await expect(page.getByText('Therapy added to the chart and the bill.')).toBeVisible();
 }
 
-export async function orderMeal(page: Page, directives: string) {
-  await page.getByRole('button', { name: /Kitchen Diet/ }).click();
-  await field(page, 'Kitchen Directives').fill(directives);
-  await page.getByRole('button', { name: /^Dispatch/ }).click();
-  await expect(row(page, directives)).toBeVisible();
+export async function orderMeal(page: Page, instructions: string) {
+  await page.getByRole('tab', { name: /Meals/ }).click();
+  await page.getByLabel('Instructions').fill(instructions);
+  await page.getByRole('button', { name: 'Send to kitchen' }).click();
+  await expect(row(page, instructions)).toBeVisible();
 }
 
 export async function discharge(page: Page, name: string) {
   await openIpd(page, name);
-  page.once('dialog', (dialog) => dialog.accept());
-  await page.getByRole('button', { name: /Process NABH Discharge/ }).click();
+  await page.getByRole('button', { name: 'Discharge', exact: true }).click();
+  await page.getByRole('button', { name: 'Discharge patient' }).click();
   await expect(page).toHaveURL(/\/billing$/);
 }

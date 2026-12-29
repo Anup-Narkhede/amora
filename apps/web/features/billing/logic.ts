@@ -56,6 +56,7 @@ export function therapyOptions(patient: Pick<Patient, 'id'>, care: CareRecord): 
       name: therapy.procedure,
       rate: parsePrice(therapy.price),
       source: 'SCHEDULED_IPD',
+      therapyId: therapy.id,
       meta: `${therapy.therapist} • ${therapy.date}`,
     }));
   const meals: TherapyOption[] = care.diets.map((diet) => ({
@@ -66,4 +67,9 @@ export function therapyOptions(patient: Pick<Patient, 'id'>, care: CareRecord): 
     meta: `${diet.status} • ${diet.date}`,
   }));
   return [...therapies, ...meals];
+}
+
+/** Invoices dated from one day to another, both included. An empty end is open. */
+export function invoicesBetween(invoices: Invoice[], from: string, to: string): Invoice[] {
+  return invoices.filter((invoice) => (!from || invoice.date >= from) && (!to || invoice.date <= to));
 }

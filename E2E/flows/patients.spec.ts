@@ -5,7 +5,7 @@ test('a registered patient is still there after a reload', async ({ page }) => {
   await registerPatient(page, 'Ramesh Patil');
   await page.reload();
   await expect(row(page, 'Ramesh Patil')).toBeVisible();
-  await page.goto('/patients');
+  await page.goto('/');
   await expect(row(page, 'Ramesh Patil')).toBeVisible();
   await expect(row(page, 'Ekta Tyagi')).toBeVisible();
 });
@@ -13,7 +13,7 @@ test('a registered patient is still there after a reload', async ({ page }) => {
 test('B6: searching from the top bar filters the directory', async ({ page }) => {
   await signInToDashboard(page);
   await registerPatient(page, 'Ramesh Patil');
-  await page.getByPlaceholder(/Quick Search/).fill('ramesh');
+  await page.getByLabel('Search patients').fill('ramesh');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/search=ramesh/);
   await expect(row(page, 'Ekta Tyagi')).toHaveCount(0);

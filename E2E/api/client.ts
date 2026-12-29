@@ -61,7 +61,7 @@ export class Client {
       headers: { cookie: this.cookie },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-    const response = await handler(request, { params: { id } });
+    const response = await handler(request, { params: Promise.resolve({ id }) });
     const setCookie = response.headers.get('set-cookie');
     if (setCookie) this.cookie = setCookie.split(';')[0];
     return { status: response.status, data: await response.json() };

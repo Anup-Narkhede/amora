@@ -40,6 +40,15 @@ export function isPendingSettlement(status?: string): boolean {
   return text.includes('DISCHARGED') && !text.includes('SETTLED');
 }
 
+/** A short form of the status for lists: "In Room 103", "Discharged, bill due". */
+export function shortStatus(status: string): string {
+  const room = /Room\s+([^(]+?)\s*\(/.exec(status)?.[1];
+  if (isHospitalized(status)) return room ? `In Room ${room}` : 'Admitted';
+  if (isPendingSettlement(status)) return 'Discharged, bill due';
+  if (status === CARE_STATUS.settled) return 'Discharged';
+  return status === CARE_STATUS.outpatient ? 'Outpatient' : status;
+}
+
 export function calculateAge(dob: string | undefined, today: Date = new Date()): number | null {
   const birth = parseDate(dob);
   if (!birth || birth > today) return null;

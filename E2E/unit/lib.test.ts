@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addDays, formatDate, isSameDay, parseDate, todayLocal } from '@/lib/dates';
 import { nextNumber } from '@/lib/ids';
-import { parsePrice } from '@/lib/money';
+import { formatRupees, parsePrice } from '@/lib/money';
 
 describe('parsePrice', () => {
   it.each([
@@ -52,3 +52,6 @@ describe('nextNumber (B8)', () => {
     expect(nextNumber('INV-2027-', ['INV-2026-050', undefined, 'INV-2027-x'], 3)).toBe('INV-2027-001'));
   it('grows past the padding', () => expect(nextNumber('A-', ['A-999'], 3)).toBe('A-1000'));
 });
+
+it.each([[1500, '₹1,500'], [150000.5, '₹1,50,000.50'], ['700', '₹700'], [0, '₹0'], ['bad', '₹0']])(
+  'formatRupees(%j) → %s', (amount, expected) => expect(formatRupees(amount)).toBe(expected));
