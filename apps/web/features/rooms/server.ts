@@ -66,6 +66,8 @@ export async function addRoom(db: Db, hospitalId: string, input: z.infer<typeof 
   return toRoom(row);
 }
 
+export const roomChange = z.object({ toggleStatus: z.literal(true) });
+
 export async function toggleRoom(db: Db, hospitalId: string, id: string): Promise<Room> {
   const row = await findRow(db, hospitalId, id);
   const heldBeds = toggleHold(toRoom(row), row.heldBeds);

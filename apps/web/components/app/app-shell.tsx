@@ -16,12 +16,12 @@ import type { Session } from '@/features/session/types';
 import { useCurrentSession, useSignOut } from '@/features/session/useSession';
 import { cn } from '@/lib/utils';
 
-/** Navigation and top bar around every page except login. */
+/** Navigation and top bar around every page except login and the API documentation. */
 export default function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const session = useCurrentSession();
   const [menuOpen, setMenuOpen] = useState(false);
-  if (pathname === '/login' || !session) return <main>{children}</main>;
+  if (pathname === '/login' || pathname === '/api-docs' || !session) return <main>{children}</main>;
 
   return (
     <div className="flex min-h-dvh">

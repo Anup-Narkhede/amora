@@ -67,6 +67,15 @@ scripts/db.mjs      Runs the local database
 
 A change travels: **page → store → API route → server → database**.
 
+## API documentation (Swagger)
+
+With the app running, open http://localhost:3000/api-docs. You can try each route there, as whoever is
+signed in to the app in the same browser. **It changes real data.** The OpenAPI file, for tools such as
+Postman, is at `/api/openapi`. Once online, only doctors and administrators can open either.
+
+It's generated from the rules the API checks. After adding a route, describe it in
+`lib/server/openapi/endpoints.ts` and its reply in `replies.ts`, or the API tests fail.
+
 ## How insurance claims work
 
 A claim is open until its money is recorded with a bank reference (UTR), or it's closed or rejected

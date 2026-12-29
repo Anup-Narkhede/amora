@@ -1,5 +1,7 @@
 import { NextRequest } from 'next/server';
 import { afterAll } from 'vitest';
+import * as appointments from '@/app/api/appointments/route';
+import * as appointment from '@/app/api/appointments/[id]/route';
 import * as claimPayment from '@/app/api/claim-payments/[id]/route';
 import * as claims from '@/app/api/claims/route';
 import * as claim from '@/app/api/claims/[id]/route';
@@ -29,6 +31,7 @@ import * as insurance from '@/app/api/patients/[id]/insurance/route';
 import * as soapNotes from '@/app/api/patients/[id]/soap-notes/route';
 import * as therapies from '@/app/api/patients/[id]/therapies/route';
 import * as vitals from '@/app/api/patients/[id]/vitals/route';
+import * as prescriptions from '@/app/api/prescriptions/route';
 import * as rooms from '@/app/api/rooms/route';
 import * as room from '@/app/api/rooms/[id]/route';
 import * as schedule from '@/app/api/schedule/route';
@@ -36,11 +39,16 @@ import * as session from '@/app/api/session/route';
 import * as settings from '@/app/api/settings/route';
 import * as staff from '@/app/api/staff/route';
 import * as staffMember from '@/app/api/staff/[id]/route';
+import * as treatments from '@/app/api/treatments/route';
+import * as treatment from '@/app/api/treatments/[id]/route';
 import { prisma } from '@/lib/server/db';
+import { endpoints } from '@/lib/server/openapi/endpoints';
+import { errorReply } from '@/lib/server/openapi/replies';
 import { createDemoHospital } from '@/lib/server/seed';
 
 /** Every route, with :id where the path takes one. */
 const routes: Record<string, Record<string, unknown>> = {
+  appointments, 'appointments/:id': appointment, prescriptions, treatments, 'treatments/:id': treatment,
   'claim-payments/:id': claimPayment, claims, 'claims/:id': claim, 'claims/:id/close': closeClaim,
   'claims/:id/follow-ups': followUps, 'claims/:id/payments': payments, income, insurers, 'insurers/:id': insurer,
   'patients/:id/insurance': insurance, hospitals, 'hospitals/:id/staff': logins, inventory, 'inventory/:id': inventoryItem, invoices,
@@ -76,7 +84,13 @@ export class Client {
     const response = await handler(request, { params: Promise.resolve({ id }) });
     const setCookie = response.headers.get('set-cookie');
     if (setCookie) this.cookie = setCookie.split(';')[0];
-    return { status: response.status, data: await response.json() };
+    const data = await response.json();
+    // Every reply in every API test must look the way the documentation says.
+    const documented = endpoints.find((item) => item.method === method && item.path === `/${name.replace(':id', '{id}')}`);
+    if (!documented) throw new Error(`${method} ${name} is not documented`);
+    const check = (response.ok ? documented.reply : errorReply).safeParse(data);
+    if (!check.success) throw new Error(`${method} ${name} does not match its documentation: ${check.error.message}`);
+    return { status: response.status, data };
   }
 
   get = (path: string) => this.call('GET', path);
