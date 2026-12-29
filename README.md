@@ -132,7 +132,7 @@ number or therapy.
 
 ```mermaid
 flowchart TD
-  register["Register patient<br/>gets a UHID"] --> visit["Appointment<br/>warns about overlaps"]
+  register["Register patient<br/>gets a UHID, BP and readings"] --> visit["Appointment<br/>warns about overlaps"]
   visit --> consult["Consultation<br/>and prescription"]
   consult --> stay{"Needs to stay?"}
   stay -- "No" --> bill
@@ -240,6 +240,12 @@ It's generated from the rules the API checks. After adding a route, describe it 
 
 Appointments, inpatient therapies, Panchakarma courses and invoices all use **Treatments**. A therapy given to a
 patient keeps the price and GST it had that day. "Something else" covers what isn't on the list.
+
+## Readings: BP and the rest
+
+BP, pulse, temperature, weight, SpO₂ and breathing can be taken while registering or admitting a patient, from
+**Record readings** on their record, or on the ward. A consultation on the same day starts with them filled in.
+A blank reading is never guessed, and readings from an earlier day are never reused.
 
 ## How appointments work
 

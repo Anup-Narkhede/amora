@@ -1,10 +1,16 @@
-export interface Vitals {
-  id: string;
-  date: string;
+export interface Readings {
   bp: string;
   temp: string;
   pulse: string;
   spo2: string;
+  weight: string;
+  /** Breaths a minute. */
+  respRate: string;
+}
+
+export interface Vitals extends Readings {
+  id: string;
+  date: string;
   nurse: string;
 }
 

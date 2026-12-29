@@ -1,6 +1,7 @@
 import { parseDate } from '@/lib/dates';
 import { AppError } from '@/lib/errors';
 import { newId, nextNumber } from '@/lib/ids';
+import type { Readings } from '../ipd/types';
 import type { Patient } from './types';
 
 export const CARE_STATUS = {
@@ -64,6 +65,8 @@ export interface PatientInput {
   gender: string;
   email?: string;
   dob?: string;
+  /** Readings taken on arrival. */
+  vitals?: Readings;
 }
 
 export function createPatient(input: PatientInput, existing: Pick<Patient, 'uhid'>[], now: Date = new Date()): Patient {

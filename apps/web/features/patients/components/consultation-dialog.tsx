@@ -5,7 +5,8 @@ import { useState } from 'react';
 import { TextAreaField, TextField } from '@/components/app/fields';
 import { FormDialog } from '@/components/app/form-dialog';
 import { Button } from '@/components/ui/button';
-import { measured } from '@/features/ipd/logic';
+import { hasReadings, measured } from '@/features/ipd/logic';
+import type { Readings } from '@/features/ipd/types';
 import { useAction, useForm } from '@/lib/hooks';
 import { newId } from '@/lib/ids';
 import { consultationStore } from '../store';
@@ -20,15 +21,17 @@ const blankLine = (): RxLine => ({
   anupana: 'Warm water',
 });
 
-export function ConsultationDialog({ patientId, patientName, physician, onClose }: {
+export function ConsultationDialog({ patientId, patientName, physician, today, onClose }: {
   patientId: string;
   patientName: string;
   physician: string;
+  /** What was measured today, filled in to save typing it twice. */
+  today: Readings;
   onClose: () => void;
 }) {
   const { save } = useAction();
   const { values, bind } = useForm({
-    bp: '', temperature: '', pulse: '', weight: '', respRate: '',
+    bp: today.bp, temperature: today.temp, pulse: today.pulse, weight: today.weight, respRate: today.respRate,
     complaints: '', historyOfPresentIllness: '', diagnosis: '',
     naadiPariksha: '', prakriti: '', agni: '', pathyaFollow: '',
   });
@@ -60,6 +63,7 @@ export function ConsultationDialog({ patientId, patientName, physician, onClose 
         )
       }
     >
+      {hasReadings(today) && <p className="text-sm text-muted-foreground">Filled in from today&apos;s readings. Change them if you measured again.</p>}
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">
         <TextField label="BP (mmHg)" placeholder="120/80" {...bind('bp')} />
         <TextField label="Temp (°F)" inputMode="decimal" {...bind('temperature')} />

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  createDiet, createSoapNote, createTherapy, createVitals,
+  createDiet, createSoapNote, createTherapy, createVitals, hasReadings, todaysReadings,
 } from '@/features/ipd/logic';
 import { checkDish } from '@/features/menus/logic';
 
@@ -15,13 +15,26 @@ it('createTherapy keeps the name, price and GST it was given with', () => {
   for (const price of [-1, NaN]) expect(() => createTherapy({ ...given, price }, 'Anand', NOW)).toThrow('price');
 });
 
+describe('todaysReadings', () => {
+  const entry = (date: string, more: object) => ({
+    id: date, date, bp: 'Not measured', temp: 'Not measured', pulse: 'Not measured', spo2: 'Not measured', weight: 'Not measured', respRate: 'Not measured', nurse: 'P', ...more,
+  });
+  it('takes the newest of each from today, without units', () =>
+    expect(todaysReadings([
+      entry('Dec 29, 2026 04:05 PM', { bp: '130/85 mmHg' }),
+      entry('Dec 29, 2026 09:00 AM', { bp: '120/80 mmHg', weight: '62.5 kg', temp: '99 °F', respRate: '18 /min', spo2: '97%' }),
+    ], '2026-12-29')).toEqual({ bp: '130/85', temp: '99', pulse: '', spo2: '97', weight: '62.5', respRate: '18' }));
+  it('never uses an older day', () =>
+    expect(hasReadings(todaysReadings([entry('Dec 28, 2026 11:59 PM', { bp: '120/80 mmHg' })], '2026-12-29'))).toBe(false));
+});
+
 describe('createVitals', () => {
   it('adds units, and never invents a reading that was left blank', () =>
-    expect(createVitals({ bp: ' ', temp: '99', pulse: '', spo2: '97%', nurse: 'Priya' }, NOW)).toMatchObject({
-      bp: 'Not measured', temp: '99 °F', pulse: 'Not measured', spo2: '97%', date: 'Dec 29, 2026 04:05 PM',
+    expect(createVitals({ bp: ' ', temp: '99', pulse: '', spo2: '97%', weight: '62.5', respRate: '', nurse: 'Priya' }, NOW)).toMatchObject({
+      bp: 'Not measured', temp: '99 °F', pulse: 'Not measured', spo2: '97%', weight: '62.5 kg', respRate: 'Not measured', nurse: 'Priya', date: 'Dec 29, 2026 04:05 PM',
     }));
   it('needs at least one reading', () =>
-    expect(() => createVitals({ bp: '', temp: ' ', pulse: '', spo2: '', nurse: 'Priya' }, NOW)).toThrow('at least one'));
+    expect(() => createVitals({ bp: '', temp: ' ', pulse: '', spo2: '', weight: '', respRate: '', nurse: 'Priya' }, NOW)).toThrow('at least one'));
 });
 
 describe('meals', () => {

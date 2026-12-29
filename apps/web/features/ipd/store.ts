@@ -1,20 +1,21 @@
 import { request } from '@/lib/apiClient';
 import type { Patient } from '../patients/types';
 import type { Room } from '../rooms/types';
-import type { CareRecord, Diet, MealOrder, MealOrderInput, SoapNote, Therapy, Vitals } from './types';
+import type { CareRecord, Diet, MealOrder, MealOrderInput, Readings, SoapNote, Therapy, Vitals } from './types';
 
 const forPatient = (patientId: string, path: string) => `patients/${encodeURIComponent(patientId)}/${path}`;
 
 export const careStore = {
   get: (patientId: string) => request<CareRecord>('GET', forPatient(patientId, 'care')),
-  addVitals: (patientId: string, input: Pick<Vitals, 'bp' | 'temp' | 'pulse' | 'spo2'>) =>
+  listVitals: (patientId: string) => request<Vitals[]>('GET', forPatient(patientId, 'vitals')),
+  addVitals: (patientId: string, input: Readings) =>
     request<Vitals>('POST', forPatient(patientId, 'vitals'), input),
   addTherapy: (patientId: string, input: { treatmentId: string; procedure: string; price: number; therapist: string }) =>
     request<Therapy>('POST', forPatient(patientId, 'therapies'), input),
   addSoapNote: (patientId: string, input: Pick<SoapNote, 'note'>) =>
     request<SoapNote>('POST', forPatient(patientId, 'soap-notes'), input),
-  admit: (patientId: string, roomId: string) =>
-    request<{ patient: Patient; room: Room }>('POST', forPatient(patientId, 'admission'), { roomId }),
+  admit: (patientId: string, roomId: string, vitals?: Readings) =>
+    request<{ patient: Patient; room: Room }>('POST', forPatient(patientId, 'admission'), { roomId, vitals }),
   discharge: (patientId: string) => request<Patient>('DELETE', forPatient(patientId, 'admission')),
 };
 

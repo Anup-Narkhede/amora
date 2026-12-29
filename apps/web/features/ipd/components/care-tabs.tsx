@@ -15,8 +15,9 @@ import { useAction, useForm } from '@/lib/hooks';
 import { formatRupees } from '@/lib/money';
 import type { Treatment } from '../../treatments/logic';
 import { chargeLabel, dishDetails, INCLUDED, suits, type Dish, type MealTime } from '../../menus/logic';
-import { MEAL_STOPPED } from '../logic';
+import { BLANK_READINGS, MEAL_STOPPED } from '../logic';
 import { careStore, mealOrderStore } from '../store';
+import { ReadingsFields } from './readings-fields';
 import { MealContent } from './meal-content';
 import type { Diet, DuplicateMeal, SoapNote, Therapy, Vitals } from '../types';
 
@@ -62,11 +63,10 @@ function EntryPanel<T extends { id: string }>({
 }
 
 const VIEW_ONLY = 'You can view this chart but not add to it.';
-const BLANK_VITALS = { bp: '', temp: '', pulse: '', spo2: '' };
 
 export function VitalsTab({ patientId, entries, canEdit }: { patientId: string; entries: Vitals[]; canEdit: boolean }) {
   const { run, pending } = useAction();
-  const { values, setValues, bind } = useForm(BLANK_VITALS);
+  const { values, setValues, bind } = useForm(BLANK_READINGS);
   return (
     <EntryPanel
       formTitle="Record vitals"
@@ -75,15 +75,10 @@ export function VitalsTab({ patientId, entries, canEdit }: { patientId: string; 
       submitLabel="Save vitals"
       pending={pending}
       onSubmit={async () => {
-        if (await run(() => careStore.addVitals(patientId, values), 'Vitals recorded.')) setValues(BLANK_VITALS);
+        if (await run(() => careStore.addVitals(patientId, values), 'Vitals recorded.')) setValues(BLANK_READINGS);
       }}
       form={
-        <div className="grid grid-cols-2 gap-4">
-          <TextField label="BP (mmHg)" placeholder="120/80" {...bind('bp')} />
-          <TextField label="Temp (°F)" inputMode="decimal" {...bind('temp')} />
-          <TextField label="Pulse (bpm)" inputMode="numeric" {...bind('pulse')} />
-          <TextField label="SpO₂ (%)" inputMode="numeric" {...bind('spo2')} />
-        </div>
+        <ReadingsFields bind={bind} className="grid grid-cols-2 gap-4" />
       }
       rows={entries}
       empty="No vitals recorded yet."
@@ -92,7 +87,9 @@ export function VitalsTab({ patientId, entries, canEdit }: { patientId: string; 
         { header: 'BP', cell: (entry) => entry.bp },
         { header: 'Temp', cell: (entry) => entry.temp },
         { header: 'Pulse', cell: (entry) => entry.pulse },
+        { header: 'Weight', cell: (entry) => entry.weight },
         { header: 'SpO₂', cell: (entry) => entry.spo2 },
+        { header: 'Breathing', cell: (entry) => entry.respRate },
         { header: 'By', cell: (entry) => entry.nurse },
       ]}
     />

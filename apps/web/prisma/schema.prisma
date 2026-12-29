@@ -245,6 +245,8 @@ model Vitals {
   temp       String
   pulse      String
   spo2       String
+  weight     String   @default("Not measured")
+  respRate   String   @default("Not measured")
   nurse      String
   createdAt  DateTime @default(now())
 

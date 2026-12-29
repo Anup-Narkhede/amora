@@ -7,16 +7,16 @@ import { fromDbDate, newestFirst, toDbDate, type Db } from '@/lib/server/db';
 import { isoDate, text } from '@/lib/server/fields';
 import { getDish, listMealTimes } from '../menus/server';
 import { isHospitalized } from '../patients/logic';
-import { getPatient, listPatients } from '../patients/server';
+import { getPatient, listPatients, patientInput } from '../patients/server';
 import type { Patient } from '../patients/types';
 import { checkAdmission } from '../rooms/logic';
 import { getRoom } from '../rooms/server';
 import type { Room } from '../rooms/types';
-import { createDiet, createSoapNote, createTherapy, createVitals, DIET_STATUSES, MEAL_STOPPED } from './logic';
+import { createDiet, createSoapNote, createTherapy, createVitals, DIET_STATUSES, hasReadings, MEAL_STOPPED } from './logic';
 import type { CareRecord, Diet, DuplicateMeal, MealOrder, SoapNote, Therapy, Vitals } from './types';
 
-const toVitals = ({ id, bp, temp, pulse, spo2, nurse, createdAt }: VitalsRow): Vitals => ({
-  id, bp, temp, pulse, spo2, nurse,
+const toVitals = ({ id, bp, temp, pulse, spo2, weight, respRate, nurse, createdAt }: VitalsRow): Vitals => ({
+  id, bp, temp, pulse, spo2, weight, respRate, nurse,
   date: `${formatDate(createdAt)} ${formatTime(createdAt)}`,
 });
 const toDiet = ({ id, meal, directives, details, note, status, servedOn, price, gstRate, sacCode, invoiceId }: DietRow): Diet => ({
@@ -59,7 +59,7 @@ export async function getCareRecord(db: Db, patientId: string): Promise<CareReco
   };
 }
 
-export const vitalsInput = z.object({ bp: text, temp: text, pulse: text, spo2: text });
+export const vitalsInput = z.object({ bp: text, temp: text, pulse: text, spo2: text, weight: text.default(''), respRate: text.default('') });
 export const mealOrderInput = z.strictObject({
   patientIds: z.array(text).min(1, 'choose at least one patient').max(200),
   mealTimeId: text,
@@ -70,6 +70,7 @@ export const mealOrderInput = z.strictObject({
   date: isoDate,
   acceptedPatientIds: z.array(text).max(200).default([]).describe('Patients who may get a second order for the same meal'),
 });
+export const newPatientInput = patientInput.extend({ vitals: vitalsInput.optional().describe('Readings taken on arrival') });
 export const therapyInput = z.strictObject({
   treatmentId: text.describe('From the price list, which sets the name, price and GST. Empty for something else.'),
   procedure: text.default('').describe('The name, when it is not on the price list'),
@@ -79,6 +80,10 @@ export const therapyInput = z.strictObject({
 export const soapInput = z.object({ note: text });
 
 type Owner = { hospitalId: string; patientId: string };
+
+export async function listVitals(db: Db, patientId: string): Promise<Vitals[]> {
+  return (await db.vitals.findMany({ where: { patientId }, ...newestFirst })).map(toVitals);
+}
 
 export async function addVitals(db: Db, owner: Owner, input: z.infer<typeof vitalsInput>, nurse: string) {
   const { date: _, ...data } = createVitals({ ...input, nurse });
@@ -102,14 +107,18 @@ export async function addSoapNote(db: Db, owner: Owner, input: z.infer<typeof so
   return toSoapNote(await db.soapNote.create({ data: { ...data, ...owner } }));
 }
 
-export const admissionInput = z.object({ roomId: text });
+export const admissionInput = z.object({
+  roomId: text,
+  vitals: vitalsInput.optional().describe('Readings taken on arrival'),
+});
 
 /** Puts the patient in a free bed. */
 export async function admitToRoom(
   db: Db,
   hospitalId: string,
   patientId: string,
-  roomId: string
+  { roomId, vitals }: z.infer<typeof admissionInput>,
+  nurse: string
 ): Promise<{ patient: Patient; room: Room }> {
   const patient = await getPatient(db, hospitalId, patientId);
   if (isHospitalized(patient.careStatus)) throw new AppError(`${patient.fullName} is already admitted.`);
@@ -120,6 +129,7 @@ export async function admitToRoom(
     data: { hospitalId, patientId: patient.id, roomId, roomNumber: room.roomNumber, roomType: room.roomType },
   });
   await db.patient.update({ where: { id: patient.id }, data: { careStatus: 'ADMITTED' } });
+  if (vitals && hasReadings(vitals)) await addVitals(db, { hospitalId, patientId: patient.id }, vitals, nurse);
   return {
     patient: await getPatient(db, hospitalId, patient.id),
     room: await getRoom(db, hospitalId, roomId),

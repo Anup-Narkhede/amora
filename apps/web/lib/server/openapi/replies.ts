@@ -110,8 +110,8 @@ export const consultation = reply<Consultation>()('Consultation', "A doctor's co
   ),
 });
 
-export const vitals = reply<Vitals>()('Vitals', 'Readings taken on the ward. A blank one says "Not measured".', {
-  id: text, date: displayDate, bp: text, temp: text, pulse: text, spo2: text, nurse: text,
+export const vitals = reply<Vitals>()('Vitals', 'BP and other readings. A blank one says "Not measured".', {
+  id: text, date: displayDate, bp: text, temp: text, pulse: text, spo2: text, weight: text, respRate: text, nurse: text,
 });
 const dietFields = {
   id: text, date: displayDate, meal: text, directives: text.describe('The dish, or what was typed'),

@@ -278,7 +278,7 @@ function CareSummaryPrint({ patient, billable: { care }, bill }: {
       <PrintDetails items={[['Patient', patient.fullName], ['UHID', patient.uhid], ['Status', patient.careStatus]]} />
       {care.vitals.length > 0 && (
         <PrintSection title="Vitals">
-          <PrintTable headers={['Time', 'BP', 'Temp', 'Pulse', 'SpO₂']} rows={care.vitals.map((entry) => [entry.date, entry.bp, entry.temp, entry.pulse, entry.spo2])} />
+          <PrintTable headers={['Time', 'BP', 'Temp', 'Pulse', 'Weight', 'SpO₂', 'Breathing']} rows={care.vitals.map((entry) => [entry.date, entry.bp, entry.temp, entry.pulse, entry.weight, entry.spo2, entry.respRate])} />
         </PrintSection>
       )}
       {care.therapies.length > 0 && (

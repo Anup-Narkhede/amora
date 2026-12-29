@@ -1,8 +1,8 @@
-import { formatDate, formatTime } from '@/lib/dates';
+import { formatDate, formatTime, isSameDay } from '@/lib/dates';
 import { AppError } from '@/lib/errors';
 import { newId } from '@/lib/ids';
 import { dishDetails, suits, type Dish, type MealTime } from '../menus/logic';
-import type { SoapNote, Therapy, Vitals } from './types';
+import type { Readings, SoapNote, Therapy, Vitals } from './types';
 
 /** The kitchen moves a meal through these. */
 export const DIET_STATUSES = ['Ordered for Kitchen', 'In Preparation', 'Delivered'] as const;
@@ -18,11 +18,27 @@ export function measured(value: string, unit: string): string {
   return text.endsWith(unit.trim()) ? text : `${text}${unit}`;
 }
 
+export const BLANK_READINGS: Readings = { bp: '', temp: '', pulse: '', spo2: '', weight: '', respRate: '' };
+
+export const hasReadings = (readings: Readings) => Object.values(readings).some((value) => value.trim());
+
+/**
+ * What was measured today, for filling in a consultation: the newest value of each reading, without its
+ * unit. What wasn't measured stays blank, and older readings are never used.
+ */
+export function todaysReadings(entries: Vitals[], today: string): Readings {
+  const fromToday = entries.filter((entry) => isSameDay(entry.date, today));
+  const latest = (name: keyof Readings) =>
+    fromToday.map((entry) => entry[name]).find((value) => value && value !== NOT_MEASURED)?.replace(/\s*(mmHg|°F|bpm|%|kg|\/min)$/, '') ?? '';
+  return { bp: latest('bp'), temp: latest('temp'), pulse: latest('pulse'), spo2: latest('spo2'), weight: latest('weight'), respRate: latest('respRate') };
+}
+
 export function createVitals(
-  input: Pick<Vitals, 'bp' | 'temp' | 'pulse' | 'spo2' | 'nurse'>,
+  input: Readings & Pick<Vitals, 'nurse'>,
   now: Date = new Date()
 ): Vitals {
-  if (![input.bp, input.temp, input.pulse, input.spo2].some((value) => value.trim())) {
+  const { nurse, ...readings } = input;
+  if (!hasReadings(readings)) {
     throw new AppError('Enter at least one reading.');
   }
   return {
@@ -32,7 +48,9 @@ export function createVitals(
     temp: measured(input.temp, ' °F'),
     pulse: measured(input.pulse, ' bpm'),
     spo2: measured(input.spo2, '%'),
-    nurse: input.nurse,
+    weight: measured(input.weight, ' kg'),
+    respRate: measured(input.respRate, ' /min'),
+    nurse,
   };
 }
 

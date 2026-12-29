@@ -80,7 +80,7 @@ export const endpoints: Endpoint[] = [
   setup('DELETE', '/staff/{id}', 'Remove a member of staff', replies.none, { details: 'The last doctor or administrator can\'t be removed.' }),
 
   patient('GET', '/patients', 'List patients', z.array(replies.patient), { details: 'Newest first.' }),
-  patient('POST', '/patients', 'Register a patient', replies.patient, { body: patients.patientInput, details: 'The UHID is assigned automatically.' }),
+  patient('POST', '/patients', 'Register a patient', replies.patient, { body: ipd.newPatientInput, details: 'The UHID is assigned automatically.' }),
   patient('GET', '/patients/{id}', 'Get a patient', replies.patient, { details: 'Takes an ID or a UHID.' }),
   patient('GET', '/patients/{id}/consultations', 'List consultations', z.array(replies.consultation)),
   patient('POST', '/patients/{id}/consultations', 'Add a consultation', replies.consultation, { body: patients.consultationInput, details: 'Doctors only.' }),
@@ -90,6 +90,7 @@ export const endpoints: Endpoint[] = [
   inpatient('POST', '/patients/{id}/admission', 'Admit a patient to a room', replies.admission, { body: ipd.admissionInput }),
   inpatient('DELETE', '/patients/{id}/admission', 'Discharge a patient', replies.patient, { details: 'Frees the bed and marks the bill as due.' }),
   inpatient('GET', '/patients/{id}/care', 'Get the inpatient chart', replies.care),
+  patient('GET', '/patients/{id}/vitals', "List a patient's readings", z.array(replies.vitals)),
   inpatient('POST', '/patients/{id}/vitals', 'Record vitals', replies.vitals, { body: ipd.vitalsInput, details: 'Leave a reading empty if it was not taken.' }),
   inpatient('POST', '/patients/{id}/therapies', 'Add a therapy', replies.therapy, { body: ipd.therapyInput, details: 'The price and GST come from the price list, and stay with the therapy if the list changes later.' }),
   inpatient('POST', '/patients/{id}/soap-notes', 'Add a round note', replies.soapNote, { body: ipd.soapInput, details: 'Doctors only.' }),

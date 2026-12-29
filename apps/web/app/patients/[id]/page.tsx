@@ -12,9 +12,13 @@ import { Button } from '@/components/ui/button';
 import { InsuranceTag } from '@/features/claims/components/claim-badge';
 import { InsuranceSection } from '@/features/claims/components/insurance-section';
 import { DietSection } from '@/features/diet-plans/components/diet-section';
+import { todaysReadings } from '@/features/ipd/logic';
+import { careStore } from '@/features/ipd/store';
+import type { Vitals } from '@/features/ipd/types';
 import { AdmitDialog } from '@/features/patients/components/admit-dialog';
 import { ConsultationCard, ConsultationPrint } from '@/features/patients/components/consultation-card';
 import { ConsultationDialog } from '@/features/patients/components/consultation-dialog';
+import { ReadingsSection } from '@/features/patients/components/readings-section';
 import { describePatient } from '@/features/patients/components/patient-table';
 import { isHospitalized, isPendingSettlement } from '@/features/patients/logic';
 import { consultationStore, patientStore } from '@/features/patients/store';
@@ -23,16 +27,20 @@ import { roomStore } from '@/features/rooms/store';
 import { can, displayName, isPhysicianOrAdmin } from '@/features/session/logic';
 import { useSession } from '@/features/session/useSession';
 import { formatPhysicianDisplay } from '@/features/staff/logic';
+import { todayLocal } from '@/lib/dates';
 import { useCollection, useQuery } from '@/lib/hooks';
 
 interface Chart {
   patient: Patient | null;
   consultations: Consultation[];
+  readings: Vitals[];
 }
 
 async function loadChart(patientId: string): Promise<Chart> {
   const patient = await patientStore.get(patientId);
-  return { patient, consultations: patient ? await consultationStore(patient.id).list() : [] };
+  if (!patient) return { patient, consultations: [], readings: [] };
+  const [consultations, readings] = await Promise.all([consultationStore(patient.id).list(), careStore.listVitals(patient.id)]);
+  return { patient, consultations, readings };
 }
 
 export default function PatientPage() {
@@ -41,14 +49,14 @@ export default function PatientPage() {
   const { data, loading, error } = useQuery<Chart>(
     session && [session.hospitalId, 'chart', patientId],
     () => loadChart(patientId),
-    { patient: null, consultations: [] }
+    { patient: null, consultations: [], readings: [] }
   );
   const { data: rooms } = useCollection(session?.hospitalId ?? null, roomStore);
   const { print, printArea } = usePrint();
   const [dialog, setDialog] = useState<'admit' | 'consult' | null>(null);
 
   if (!session || loading) return <PageLoading />;
-  const { patient, consultations } = data;
+  const { patient, consultations, readings } = data;
   if (!patient) {
     return (
       <Page>
@@ -60,6 +68,7 @@ export default function PatientPage() {
   }
 
   const admitted = isHospitalized(patient.careStatus);
+  const today = todaysReadings(readings, todayLocal());
   const canPrescribe = isPhysicianOrAdmin(session.user);
   const physician = formatPhysicianDisplay(displayName(session.user, ''), session.user.credentials || session.user.roleType);
 
@@ -103,6 +112,8 @@ export default function PatientPage() {
         <Alert><AlertDescription>Last discharged on {patient.dischargedAt}.</AlertDescription></Alert>
       )}
 
+      <ReadingsSection patient={patient} readings={readings} canEdit={can(session.user, 'opd', 'edit') || can(session.user, 'ipd', 'edit')} />
+
       <InsuranceSection patient={patient} session={session} />
 
       <DietSection patient={patient} session={session} />
@@ -125,12 +136,13 @@ export default function PatientPage() {
         )}
       </Section>
 
-      {dialog === 'admit' && <AdmitDialog patient={patient} rooms={rooms} onClose={() => setDialog(null)} />}
+      {dialog === 'admit' && <AdmitDialog patient={patient} rooms={rooms} today={today} onClose={() => setDialog(null)} />}
       {dialog === 'consult' && (
         <ConsultationDialog
           patientId={patient.id}
           patientName={patient.fullName}
           physician={physician}
+          today={today}
           onClose={() => setDialog(null)}
         />
       )}
