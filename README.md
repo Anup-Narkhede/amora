@@ -3,6 +3,10 @@
 Next.js app for running a clinic: patients, inpatient care, therapies, billing, stock and staff.
 Data is kept in PostgreSQL. Everything, including the database, runs from this folder.
 
+**Contents:** [Run it](#run-it) · [Tech stack](#tech-stack) · [Architecture](#architecture) ·
+[How it flows](#how-it-flows) · [Test it](#test-it) · [Where things are](#where-things-are) ·
+[Security](#security) · [Go online](DEPLOY.md)
+
 ## Run it
 
 Needs Node.js 20 or newer. PostgreSQL is included, so there's nothing else to install.
@@ -28,6 +32,158 @@ background after you stop the app.
 | `npm run db:reset` | **Deletes all local data** and starts again with demo data |
 
 To use another PostgreSQL server, change `DATABASE_URL` in `apps/web/.env`.
+
+## Tech stack
+
+| Layer | Technology | Version |
+|---|---|---|
+| **Language** | TypeScript, on Node.js 20 or newer | 5.9 |
+| **Framework** | Next.js (App Router): the pages and the API in one app | 16.5 |
+| **Screens** | React | 19.3 |
+| **Design** | Tailwind CSS, shadcn/ui on Radix, Lucide icons | 4.3 |
+| **Data on screen** | TanStack Query: loading, caching and refreshing | 5.109 |
+| **Charts** | Recharts | 3.11 |
+| **API checks** | Zod, which also produces the API documentation | 4.6 |
+| **Database** | PostgreSQL, included for local use | 17 |
+| **Database access** | Prisma, with versioned migrations | 6.19 |
+| **Sign-in** | Our own: PINs hashed with scrypt, and a signed HttpOnly cookie | – |
+| **API documentation** | OpenAPI, shown with Swagger UI | 5.36 |
+| **Tests** | Vitest (rules and API), Playwright (browser), axe (accessibility) | 4.1, 1.66, 4.13 |
+| **Code quality** | ESLint, TypeScript strict checks, GitHub Actions | 9.39 |
+| **Going online** | Docker | – |
+
+## Architecture
+
+One Next.js app serves the pages and the API. Only the server touches the database.
+
+```mermaid
+flowchart TB
+  staff(["Hospital staff<br/>computer, tablet or phone"])
+
+  subgraph browser["Browser"]
+    pages["Pages<br/>app/"]
+    parts["Shared parts<br/>components/"]
+    store["Stores and TanStack Query<br/>features/*/store.ts"]
+  end
+
+  subgraph server["Next.js server"]
+    api["API routes<br/>app/api/"]
+    guard["Every request: sign-in, permissions,<br/>input checks, activity log<br/>lib/server/route.ts"]
+    service["Database work<br/>features/*/server.ts"]
+    docs["API documentation<br/>/api-docs"]
+  end
+
+  rules["Rules as plain functions<br/>features/*/logic.ts"]
+  db[("PostgreSQL<br/>through Prisma")]
+  backup["Encrypted backups<br/>scripts/backup.ts"]
+
+  staff --> pages
+  pages --> parts
+  pages --> store
+  store -- "JSON over HTTPS" --> api
+  api --> guard --> service
+  service -- "transactions" --> db
+  pages -. "check as you type" .-> rules
+  service -. "check again before saving" .-> rules
+  docs -. "describes" .-> api
+  db --> backup
+```
+
+The browser and the server use the **same rules**, so a warning in a form and the server's answer always agree.
+Every record belongs to one hospital, and every query is limited to the hospital of the person signed in.
+
+## How it flows
+
+### Saving a change
+
+```mermaid
+sequenceDiagram
+  actor User
+  participant Page
+  participant API as API route
+  participant Rules as logic.ts
+  participant DB as PostgreSQL
+
+  User->>Page: Presses Save
+  Page->>API: Sends the entries
+  API->>API: Signed in? Allowed? Entries valid?
+  alt Refused
+    API-->>Page: Reason, in plain words
+    Page-->>User: Form stays open with the reason
+  else Accepted
+    API->>DB: Starts a transaction and locks the hospital
+    API->>Rules: Checks the rules with current data
+    alt A rule is broken, such as a full room
+      API->>DB: Undoes everything
+      API-->>Page: Reason, or a warning to confirm
+    else All fine
+      API->>DB: Saves the change and its activity log entry
+      API->>DB: Commits both together
+      API-->>Page: The saved record
+      Page-->>User: Confirmation, and the lists refresh
+    end
+  end
+```
+
+The lock makes changes in one hospital run one at a time, so two people can't take the same bed, invoice
+number or therapy.
+
+### A patient's journey
+
+```mermaid
+flowchart TD
+  register["Register patient<br/>gets a UHID"] --> visit["Appointment<br/>warns about overlaps"]
+  visit --> consult["Consultation<br/>and prescription"]
+  consult --> stay{"Needs to stay?"}
+  stay -- "No" --> bill
+  stay -- "Yes" --> admit["Admit<br/>takes a bed"]
+  admit --> care["Inpatient care"]
+  care --> vitals["Vitals and round notes"]
+  care --> therapy["Therapies and Panchakarma"]
+  care --> meals["Meals from Menus"]
+  therapy --> schedule["Therapy schedule"]
+  meals --> kitchen["Kitchen"]
+  care --> discharge["Discharge<br/>frees the bed, stops undelivered meals"]
+  discharge --> bill["Invoice<br/>therapies, charged meals, GST, discount"]
+  bill --> insured{"Is an insurer paying a part?"}
+  insured -- "No" --> paid["Paid"]
+  insured -- "Yes" --> claim["Insurance claim<br/>starts by itself"]
+  claim --> received["Money received"]
+  paid --> reports["Reports: growth, services, GST"]
+  received --> reports
+```
+
+### An insurance claim
+
+```mermaid
+stateDiagram-v2
+  state "Approval requested" as requested
+  state "Approved" as approved
+  state "Ready to send" as ready
+  state "Sent to insurer" as sent
+  state "Insurer needs details" as query
+  state "Insurer says paid" as saysPaid
+  state "Settled" as settled
+  state "Rejected" as rejected
+
+  [*] --> requested: before treatment
+  requested --> approved
+  approved --> ready: bill made
+  [*] --> ready: bill made without approval
+  ready --> sent
+  sent --> query
+  query --> sent
+  sent --> saysPaid
+  saysPaid --> settled: money in the bank, with a UTR
+  sent --> settled: money in the bank, with a UTR
+  sent --> settled: part paid, the rest given up with a reason
+  sent --> rejected: insurer refuses
+  settled --> [*]
+  rejected --> [*]
+```
+
+This is the usual path. Staff can also move a claim straight to another open stage. Until it's settled or
+rejected, it keeps a reminder date.
 
 ## Test it
 
